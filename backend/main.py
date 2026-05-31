@@ -8,9 +8,13 @@ import threading
 import hashlib
 import uuid
 import secrets
+import re
+import time
 from datetime import datetime
+from collections import defaultdict
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -24,6 +28,50 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+RATE_LIMIT_WINDOW = 60 # seconds
+GENERAL_LIMIT = 100
+AI_LIMIT = 10
+
+# Store request timestamps per IP
+general_requests = defaultdict(list)
+ai_requests = defaultdict(list)
+rate_limit_lock = threading.Lock()
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api") and not any(p in path for p in ["/api/health", "/api/ping"]):
+        client_ip = request.client.host
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip()
+
+        now = time.time()
+        with rate_limit_lock:
+            # Determine if it's an AI route
+            is_ai_route = any(p in path for p in ["/api/ask", "/api/explain"])
+            
+            if is_ai_route:
+                # Check AI route rate limit
+                ai_requests[client_ip] = [t for t in ai_requests[client_ip] if now - t < RATE_LIMIT_WINDOW]
+                if len(ai_requests[client_ip]) >= AI_LIMIT:
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "Too many requests. AI limit is 10 requests per minute."}
+                    )
+                ai_requests[client_ip].append(now)
+            
+            # Check general rate limit (all API endpoints)
+            general_requests[client_ip] = [t for t in general_requests[client_ip] if now - t < RATE_LIMIT_WINDOW]
+            if len(general_requests[client_ip]) >= GENERAL_LIMIT:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": f"Too many requests. Limit is {GENERAL_LIMIT} requests per minute."}
+                )
+            general_requests[client_ip].append(now)
+
+    return await call_next(request)
 
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "config.json")
 ENV_FILE = os.path.join(os.path.dirname(__file__), ".env")
@@ -80,6 +128,13 @@ def escape_html(text: str) -> str:
     if not text:
         return ""
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def sanitize_input(val: str) -> str:
+    if not val:
+        return ""
+    return re.sub(r"[^a-zA-Z0-9\s\-_.,/+#]", "", val)
+
 
 
 
@@ -145,6 +200,8 @@ def ping():
 # ─── Issues (GitHub) ────────────────────────────────────────────────────
 @app.get("/api/issues")
 def get_issues(owner: str = "withcoral", repo: str = "coral"):
+    owner = sanitize_input(owner)
+    repo = sanitize_input(repo)
     sql = (
         f"SELECT i.title, i.user__login, i.state, i.created_at, i.html_url, i.comments, i.number "
         f"FROM github.issues i "
@@ -211,6 +268,7 @@ def get_issues(owner: str = "withcoral", repo: str = "coral"):
 # ─── Workspace Tracker (GitHub PRs) ─────────────────────────────────────
 @app.get("/api/workspace")
 def get_workspace(user: str = "vinayaksonthalia"):
+    user = sanitize_input(user)
     sql = (
         f"SELECT title, state, created_at, html_url, number, owner, repo "
         f"FROM github.pulls "
@@ -222,6 +280,7 @@ def get_workspace(user: str = "vinayaksonthalia"):
 
 @app.get("/api/contributions")
 async def get_contributions(user: str = "vinayaksonthalia"):
+    user = sanitize_input(user)
     """Fetch all PRs authored by user across GitHub and group/summarize dynamically."""
     headers = {}
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -411,6 +470,11 @@ def post_help(req: HelpRequest):
 # ─── Jobs (Remotive) ───────────────────────────────────────────────────
 @app.get("/api/jobs")
 def get_jobs(search: str = "", category: str = "Software Development", location: str = "", tech: str = "", job_type: str = ""):
+    search = sanitize_input(search)
+    category = sanitize_input(category)
+    location = sanitize_input(location)
+    tech = sanitize_input(tech)
+    job_type = sanitize_input(job_type)
     conditions = []
     if search:
         conditions.append(f"search = '{search}'")
@@ -442,6 +506,7 @@ def get_jobs(search: str = "", category: str = "Software Development", location:
 @app.get("/api/adzuna")
 def get_adzuna(what: str = "developer"):
     """Queries Vinayak's newly upstreamed Adzuna job search table function."""
+    what = sanitize_input(what)
     sql = f"SELECT title, company, redirect_url AS url, location, salary_max FROM adzuna.search_jobs(what => '{what}') LIMIT 15"
     try:
         data = run_coral(sql)
@@ -455,6 +520,7 @@ def get_adzuna(what: str = "developer"):
 # ─── Tech News (HackerNews) ────────────────────────────────────────────
 @app.get("/api/news")
 def get_news(topic: str = "open source contributing"):
+    topic = sanitize_input(topic)
     sql = (
         f"SELECT title, url, points, num_comments, author, created_at "
         f"FROM hn.search "
@@ -466,6 +532,7 @@ def get_news(topic: str = "open source contributing"):
 # ─── Dev Articles (DEV.to) ─────────────────────────────────────────────
 @app.get("/api/articles")
 def get_articles(tag: str = "opensource"):
+    tag = sanitize_input(tag)
     sql = (
         f"SELECT title, url, positive_reactions_count, comments_count, "
         f"author_username, reading_time_minutes, description "
@@ -478,6 +545,9 @@ def get_articles(tag: str = "opensource"):
 # ─── Cross-Source Match (GitHub × Remotive) ─────────────────────────────
 @app.get("/api/match")
 def get_matches(owner: str = "facebook", repo: str = "react", tech: str = "react"):
+    owner = sanitize_input(owner)
+    repo = sanitize_input(repo)
+    tech = sanitize_input(tech)
     sql = (
         f"WITH numbered_issues AS ("
         f"  SELECT title AS issue, html_url AS issue_url, ROW_NUMBER() OVER (ORDER BY created_at DESC) as rn "
@@ -507,6 +577,7 @@ def get_matches(owner: str = "facebook", repo: str = "react", tech: str = "react
 # ─── Cross-Source: News × Articles ─────────────────────────────────────
 @app.get("/api/trending")
 def get_trending(topic: str = "javascript"):
+    topic = sanitize_input(topic)
     sql = (
         f"WITH numbered_hn AS ("
         f"  SELECT title AS trending, points, url AS hn_url, ROW_NUMBER() OVER (ORDER BY points DESC) as rn "
@@ -945,6 +1016,25 @@ def ask_agent(req: AskRequest):
                 "healed": False
             }
 
+    # Dynamic Quality Score calculation for github issues
+    for item in data:
+        if isinstance(item, dict) and "html_url" in item and ("user__login" in item or "user_login" in item or "number" in item):
+            comments = item.get("comments", 0)
+            created_at_str = item.get("created_at", "")
+            try:
+                comments_val = int(comments) if comments is not None else 0
+            except ValueError:
+                comments_val = 0
+            score = 100 - (comments_val * 12)
+            if created_at_str:
+                try:
+                    created_at = datetime.strptime(created_at_str.split("T")[0], "%Y-%m-%d")
+                    age_days = (datetime.now() - created_at).days
+                    score -= min(age_days * 0.5, 20)
+                except Exception:
+                    pass
+            item["quality_score"] = max(0, min(100, int(score)))
+
     return {
         "question": req.question,
         "sql": sql,
@@ -952,6 +1042,45 @@ def ask_agent(req: AskRequest):
         "count": len(data),
         "healed": (error_logs is not None)
     }
+
+
+class ExplainRequest(BaseModel):
+    sql: str
+
+
+@app.post("/api/explain")
+def explain_sql(req: ExplainRequest):
+    """Explain a generated SQL query using Gemini API."""
+    if not GEMINI_API_KEY:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set")
+    if not req.sql:
+        return {"explanation": "No query provided."}
+        
+    prompt = f"""
+    You are an expert on Coral SQL and databases. Explain the following Coral SQL query in simple, educational terms.
+    Describe:
+    1. What sources/tables are queried (e.g., GitHub, HackerNews, DEV.to, Remotive, Adzuna).
+    2. Any filters applied (e.g., owner, repo, tag, state).
+    3. How the tables are joined or zipped if a JOIN is present.
+    4. What the final result set represents.
+    
+    Query:
+    {req.sql}
+    
+    Keep the explanation educational, concise, and structured in clean markdown.
+    """
+    try:
+        from google import genai
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt,
+        )
+        return {"explanation": response.text.strip()}
+    except Exception as e:
+        print(f"Explain API error: {e}")
+        return {"explanation": f"Failed to generate explanation: {e}"}
 
 
 # ─── Telegram Polling Loop ────────────────────────────────────────────

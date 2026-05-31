@@ -3,7 +3,91 @@
  * Connects to FastAPI backend (port 8000) and renders Coral SQL results.
  */
 
-const API = "/api";
+const API = `${window.location.origin}/api`;
+
+let askHistory = [];
+
+function showToast(message, type = "info") {
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.style.position = "fixed";
+    container.style.bottom = "20px";
+    container.style.right = "20px";
+    container.style.zIndex = "10000";
+    container.style.display = "flex";
+    container.style.flexDirection = "column";
+    container.style.gap = "10px";
+    container.style.pointerEvents = "none";
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${type}`;
+  toast.style.pointerEvents = "auto";
+  toast.style.background = "var(--bg-card, rgba(30, 41, 59, 0.7))";
+  toast.style.backdropFilter = "blur(12px)";
+  toast.style.border = "1px solid var(--border, rgba(255, 255, 255, 0.1))";
+  if (type === "success") {
+    toast.style.borderColor = "rgba(74, 222, 128, 0.4)";
+    toast.style.boxShadow = "0 4px 12px rgba(74, 222, 128, 0.15)";
+  } else if (type === "error") {
+    toast.style.borderColor = "rgba(244, 63, 94, 0.4)";
+    toast.style.boxShadow = "0 4px 12px rgba(244, 63, 94, 0.15)";
+  } else {
+    toast.style.borderColor = "rgba(124, 108, 240, 0.4)";
+    toast.style.boxShadow = "0 4px 12px rgba(124, 108, 240, 0.15)";
+  }
+  toast.style.color = "var(--text-primary, #ffffff)";
+  toast.style.padding = "12px 20px";
+  toast.style.borderRadius = "8px";
+  toast.style.fontSize = "13px";
+  toast.style.fontWeight = "500";
+  toast.style.minWidth = "250px";
+  toast.style.maxWidth = "400px";
+  toast.style.display = "flex";
+  toast.style.alignItems = "center";
+  toast.style.justifyContent = "space-between";
+  toast.style.gap = "12px";
+  toast.style.opacity = "0";
+  toast.style.transform = "translateY(20px)";
+  toast.style.transition = "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)";
+
+  let icon = "ℹ️";
+  if (type === "success") icon = "✅";
+  if (type === "error") icon = "❌";
+  if (type === "warning") icon = "⚠️";
+
+  toast.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span>${icon}</span>
+      <span>${esc(message)}</span>
+    </div>
+    <span style="cursor: pointer; opacity: 0.6; font-weight: bold; font-size: 16px; margin-left: auto;" onclick="this.parentElement.remove()">×</span>
+  `;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = "1";
+    toast.style.transform = "translateY(0)";
+  }, 10);
+
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(-20px)";
+    setTimeout(() => {
+      toast.remove();
+    }, 300);
+  }, 4000);
+}
+
+// Override native alert globally
+window.alert = function(msg) {
+  showToast(msg, "info");
+};
+
 
 let currentAskResults = null;
 let showRawJson = false;
@@ -32,26 +116,27 @@ async function sendToTelegram(event, type, title, url, subtitle) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, title, url, subtitle })
     });
-    if (res.ok) alert("✈️ Record dispatched to Telegram Bot channel!");
+    if (res.ok) showToast("✈️ Record dispatched to Telegram Bot channel!", "success");
     else {
       const err = await res.json();
-      alert(`⚠️ Hold: ${err.detail}`);
+      showToast(`⚠️ Hold: ${err.detail}`, "error");
     }
-  } catch (e) { alert(`Error: ${e.message}`); }
+  } catch (e) { showToast(`Error: ${e.message}`, "error"); }
 }
 
 async function sendDigest() {
   toggleElementLoading("digest-btn", true);
   try {
     const res = await fetch(`${API}/telegram/digest`);
-    if (res.ok) alert("🚀 Dynamic summary digest dispatched directly to Telegram!");
+    if (res.ok) showToast("🚀 Dynamic summary digest dispatched directly to Telegram!", "success");
     else {
       const err = await res.json().catch(() => null);
-      alert(`⚠️ Digest push failed: ${err?.detail || 'Unknown error. Check that TELEGRAM_CHAT_ID is set.'}`);
+      showToast(`⚠️ Digest push failed: ${err?.detail || 'Unknown error. Check that TELEGRAM_CHAT_ID is set.'}`, "error");
     }
-  } catch (e) { alert(`Error: ${e.message}`); }
+  } catch (e) { showToast(`Error: ${e.message}`, "error"); }
   finally { toggleElementLoading("digest-btn", false); }
 }
+
 
 // ─── Live Adzuna Integration Panel ───────────────────────────────────
 async function loadAdzuna() {
@@ -983,6 +1068,7 @@ function renderDynamicCards(records) {
             <span>#${esc(number)}</span>
             <span style="color: ${state === 'open' ? 'var(--teal)' : 'var(--pink)'}">${esc(state)}</span>
             <span>💬 ${esc(comments)}</span>
+            ${row.quality_score !== undefined ? `<span class="quality-badge" style="background: ${row.quality_score >= 80 ? 'rgba(74, 222, 128, 0.12)' : 'rgba(240, 150, 92, 0.12)'}; color: ${row.quality_score >= 80 ? 'var(--green)' : 'var(--orange)'}; font-weight: 700; padding: 1px 5px; border-radius: 4px; font-size: 9px; border: 1px solid ${row.quality_score >= 80 ? 'var(--green)40' : 'var(--orange)40'}">🎯 ${row.quality_score}% Match</span>` : ''}
           </div>
         </div>
       `;
@@ -1065,18 +1151,19 @@ function renderAskResults() {
   const wrapper = document.getElementById("ask-data-wrapper");
   if (!currentAskResults) return;
 
+  const headerHtml = `
+    <div style="padding: 10px; display: flex; justify-content: flex-end; gap: 8px; border-bottom: 1px solid var(--border);">
+      <button class="btn btn-sm" onclick="exportToCSV()" style="padding: 4px 10px;">📤 Export CSV</button>
+      <button class="btn btn-sm" id="json-toggle-btn" onclick="toggleRawJson()">${showRawJson ? 'Show Cards' : 'Show Raw JSON'}</button>
+    </div>
+  `;
+
   if (showRawJson) {
-    wrapper.innerHTML = `
-      <div style="padding: 10px; display: flex; justify-content: flex-end; border-bottom: 1px solid var(--border);">
-        <button class="btn btn-sm" id="json-toggle-btn" onclick="toggleRawJson()">Show Cards</button>
-      </div>
+    wrapper.innerHTML = headerHtml + `
       <pre style="padding: 12px; font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); background: transparent; border: none; overflow-x: auto; white-space: pre-wrap; margin: 0; text-align: left;">${esc(JSON.stringify(currentAskResults, null, 2))}</pre>
     `;
   } else {
-    wrapper.innerHTML = `
-      <div style="padding: 10px; display: flex; justify-content: flex-end; border-bottom: 1px solid var(--border);">
-        <button class="btn btn-sm" id="json-toggle-btn" onclick="toggleRawJson()">Show Raw JSON</button>
-      </div>
+    wrapper.innerHTML = headerHtml + `
       <div style="padding: 12px; width: 100%;">
         ${renderDynamicCards(currentAskResults)}
       </div>
@@ -1098,11 +1185,17 @@ async function askAgent() {
   const resultDiv = document.getElementById("ask-result");
   const sqlEl = document.getElementById("ask-sql");
   const countEl = document.getElementById("ask-count");
+  const timerEl = document.getElementById("ask-timer");
+  const explainBtn = document.getElementById("explain-btn");
+  const explanationWrapper = document.getElementById("sql-explanation-wrapper");
 
   resultDiv.classList.add("active");
   sqlEl.textContent = "-- 🤖 Thinking... Converting to Coral SQL...";
   sqlEl.style.color = "";
   countEl.textContent = "…";
+  if (timerEl) timerEl.textContent = "in 0.0s";
+  if (explainBtn) explainBtn.style.display = "none";
+  if (explanationWrapper) explanationWrapper.style.display = "none";
   
   toggleElementLoading("ask-btn", true);
   startPanelTimeline("ask-data-wrapper", [
@@ -1113,11 +1206,17 @@ async function askAgent() {
     "🧬 Weaving cross-source datasets dynamically..."
   ]);
 
+  let startTime = Date.now();
+  let timerInterval = setInterval(() => {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    if (timerEl) timerEl.textContent = `in ${elapsed}s`;
+  }, 100);
+
   try {
     const res = await fetch(`${API}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, history: askHistory }),
     });
     const json = await res.json();
 
@@ -1132,12 +1231,18 @@ async function askAgent() {
         </div>
       `;
       countEl.textContent = "0";
+
+      // Save history
+      askHistory.push({ question, answer: json.conversational_answer });
+      if (askHistory.length > 5) askHistory.shift();
+      saveQueryToHistory(question);
       return;
     }
 
     // Show generated SQL
     if (json.sql) {
       sqlEl.textContent = json.sql;
+      if (explainBtn) explainBtn.style.display = "block";
     }
 
     // Show error if any
@@ -1151,6 +1256,13 @@ async function askAgent() {
     currentAskResults = json.data || [];
     countEl.textContent = currentAskResults.length;
     renderAskResults();
+
+    // Save history
+    if (json.sql) {
+      askHistory.push({ question, answer: json.sql });
+      if (askHistory.length > 5) askHistory.shift();
+      saveQueryToHistory(question);
+    }
   } catch (err) {
     stopPanelTimeline("ask-data-wrapper");
     sqlEl.textContent = "-- Failed to reach backend";
@@ -1158,6 +1270,9 @@ async function askAgent() {
     document.getElementById("ask-data-wrapper").innerHTML = `<div class="error-msg">Failed to execute: ${esc(err.message)}</div>`;
     countEl.textContent = "error";
   } finally {
+    clearInterval(timerInterval);
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+    if (timerEl) timerEl.textContent = `in ${elapsed}s`;
     toggleElementLoading("ask-btn", false);
   }
 }
@@ -1165,6 +1280,105 @@ async function askAgent() {
 function askPreset(question) {
   document.getElementById("ask-input").value = question;
   askAgent();
+}
+
+function saveQueryToHistory(question) {
+  let history = JSON.parse(localStorage.getItem("queryHistory")) || [];
+  history = history.filter(q => q !== question);
+  history.unshift(question);
+  if (history.length > 5) {
+    history = history.slice(0, 5);
+  }
+  localStorage.setItem("queryHistory", JSON.stringify(history));
+  renderQueryHistory();
+}
+
+function renderQueryHistory() {
+  const history = JSON.parse(localStorage.getItem("queryHistory")) || [];
+  const container = document.getElementById("query-history-list");
+  const section = document.getElementById("query-history-section");
+  if (!container || !section) return;
+
+  if (history.length === 0) {
+    section.style.display = "none";
+    return;
+  }
+
+  section.style.display = "block";
+  container.innerHTML = history.map(q => `
+    <button class="preset" style="border-color: rgba(124, 108, 240, 0.3); background: rgba(124, 108, 240, 0.05);" onclick="askPreset('${esc(q)}')">${esc(truncate(q, 35))}</button>
+  `).join("");
+}
+
+function exportToCSV() {
+  if (!currentAskResults || currentAskResults.length === 0) {
+    showToast("No data to export", "warning");
+    return;
+  }
+  
+  const headers = Object.keys(currentAskResults[0]);
+  const csvRows = [];
+  csvRows.push(headers.map(header => `"${header.replace(/"/g, '""')}"`).join(","));
+  
+  for (const row of currentAskResults) {
+    const values = headers.map(header => {
+      const val = row[header] === null || row[header] === undefined ? "" : String(row[header]);
+      return `"${val.replace(/"/g, '""')}"`;
+    });
+    csvRows.push(values.join(","));
+  }
+  
+  const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", `contrimatch_export_${Date.now()}.csv`);
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast("CSV exported successfully", "success");
+}
+
+async function explainSQL() {
+  const sql = document.getElementById("ask-sql").textContent;
+  if (!sql || sql.startsWith("--")) return;
+  
+  const wrapper = document.getElementById("sql-explanation-wrapper");
+  const content = document.getElementById("sql-explanation-content");
+  
+  if (wrapper.style.display === "block") {
+    wrapper.style.display = "none";
+    return;
+  }
+  
+  toggleElementLoading("explain-btn", true);
+  content.innerHTML = `<div class="spinner" style="width:12px; height:12px; border-width:2px; display:inline-block; vertical-align:middle; margin-right:4px;"></div> Generating explanation...`;
+  wrapper.style.display = "block";
+  
+  try {
+    const res = await fetch(`${API}/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sql })
+    });
+    const json = await res.json();
+    
+    let text = esc(json.explanation || "No explanation returned.");
+    text = text.replace(/\\\*/g, '*').replace(/\\_/g, '_'); // decode escaped markdown markers safely
+    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+               .replace(/\*(.*?)\*/g, '<em>$1</em>')
+               .replace(/`(.*?)`/g, '<code style="background: var(--bg-hover, rgba(255, 255, 255, 0.05)); padding: 2px 4px; border-radius: 3px; font-family: var(--font-mono);">$1</code>')
+               .replace(/\n-\s+(.*?)/g, '<br>• $1')
+               .replace(/\n\d+\.\s+(.*?)/g, '<br>$1')
+               .replace(/\n/g, '<br>');
+    
+    content.innerHTML = text;
+  } catch (e) {
+    content.innerHTML = `<div style="color: var(--pink);">Error: ${esc(e.message)}</div>`;
+  } finally {
+    toggleElementLoading("explain-btn", false);
+  }
 }
 
 // ─── Health check ──────────────────────────────────────────────────
@@ -1448,6 +1662,24 @@ function renderContributionsList(data) {
   const el = document.getElementById("contributions-wrapper");
   if (!el) return;
   
+  let totalMerged = 0;
+  let totalOpen = 0;
+  let totalClosed = 0;
+  data.forEach(pr => {
+    if (pr.state === "merged") totalMerged++;
+    else if (pr.state === "open") totalOpen++;
+    else totalClosed++;
+  });
+
+  const statsEl = document.getElementById("contributions-stats");
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <span class="contrib-stat-item merged" style="background: rgba(74, 222, 128, 0.12); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.2); padding: 4px 10px; border-radius: 4px; font-weight: 600;">🟢 ${totalMerged} Merged</span>
+      <span class="contrib-stat-item open" style="background: rgba(59, 130, 246, 0.12); color: var(--blue); border: 1px solid rgba(59, 130, 246, 0.2); padding: 4px 10px; border-radius: 4px; font-weight: 600;">🔵 ${totalOpen} Open</span>
+      <span class="contrib-stat-item closed" style="background: rgba(244, 63, 94, 0.12); color: var(--pink); border: 1px solid rgba(244, 63, 94, 0.2); padding: 4px 10px; border-radius: 4px; font-weight: 600;">🔴 ${totalClosed} Closed</span>
+    `;
+  }
+
   if (!data.length) {
     el.innerHTML = getEmptyStateHTML("No Contributions Match", "Try adjusting your search query or sorting options.");
     return;
@@ -1940,6 +2172,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   checkHealth();
+  renderQueryHistory();
   loadIssues();
   loadWorkspace();
   loadJobs();

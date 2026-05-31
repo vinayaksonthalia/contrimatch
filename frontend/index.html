@@ -296,10 +296,21 @@
         <button class="preset" onclick="askPreset('Show me popular open source articles on DEV.to')">OSS articles</button>
         <button class="preset" onclick="askPreset('Find React open issues from facebook/react and matching React jobs on Remotive')">Issues × Jobs</button>
       </div>
+      <div id="query-history-section" style="margin-top: 10px; display: none;">
+        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px; text-align: left;">Recent Queries:</div>
+        <div id="query-history-list" class="presets" style="margin-top: 0;"></div>
+      </div>
       <div class="ask-result" id="ask-result">
-        <div class="sql-label">Generated Coral SQL</div>
+        <div class="sql-label" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+          <span>Generated Coral SQL</span>
+          <button class="btn btn-sm" id="explain-btn" onclick="explainSQL()" style="display: none; padding: 2px 8px; font-size: 11px;">💡 Explain Query</button>
+        </div>
         <pre class="sql-display" id="ask-sql"></pre>
-        <div class="sql-label" style="margin-top:12px">Results (<span id="ask-count">0</span> rows)</div>
+        <div id="sql-explanation-wrapper" style="display: none; margin-top: 10px; padding: 12px; font-size: 13px; line-height: 1.5; text-align: left; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm);">
+          <div style="font-weight: 700; margin-bottom: 6px; color: var(--accent-light);">Query Explanation:</div>
+          <div id="sql-explanation-content"></div>
+        </div>
+        <div class="sql-label" style="margin-top:12px">Results (<span id="ask-count">0</span> rows <span id="ask-timer" style="font-weight: normal; opacity: 0.7;"></span>)</div>
         <div class="agent-results-wrapper" id="ask-data-wrapper"></div>
       </div>
     </div>
@@ -325,6 +336,7 @@
           <option value="closed">Closed Only</option>
         </select>
       </div>
+      <div id="contributions-stats" style="margin-bottom: 16px; display: flex; gap: 12px; align-items: center; font-size: 12px;"></div>
       <div id="contributions-wrapper">
         <div class="loading"><div class="spinner"></div> Syncing GitHub contribution specifications…</div>
       </div>
