@@ -1134,6 +1134,8 @@ body.tour-active .container {
 
 .tour-card {
   position: fixed;
+  bottom: 24px;
+  right: 24px;
   width: 420px;
   max-width: 90%;
   background: rgba(17, 18, 25, 0.85);
