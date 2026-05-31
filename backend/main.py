@@ -89,6 +89,11 @@ def run_coral(sql: str) -> list:
     """Execute a SQL query via `coral sql` and return parsed JSON rows."""
     env = os.environ.copy()
     env["TELEGRAM_BOT_TOKEN"] = TELEGRAM_BOT_TOKEN
+    # Ensure Adzuna credentials are available to the Coral subprocess
+    for key in ["ADZUNA_APP_ID", "ADZUNA_APP_KEY", "GITHUB_TOKEN"]:
+        val = os.environ.get(key, "")
+        if val:
+            env[key] = val
     try:
         r = subprocess.run(
             ["coral", "sql", sql, "--format", "json"],
@@ -99,6 +104,7 @@ def run_coral(sql: str) -> list:
         )
         if r.returncode != 0:
             detail = r.stderr.strip() or "Unknown Coral error"
+            print(f"Coral SQL error: {detail[:200]}")
             raise HTTPException(status_code=500, detail=detail)
         return json.loads(r.stdout) if r.stdout.strip() else []
     except subprocess.TimeoutExpired:
@@ -109,10 +115,16 @@ def run_coral(sql: str) -> list:
 
 # ─── Dynamic Telegram Chat Resolution ──────────────────────────────────
 def get_latest_chat_id() -> int:
-    """Queries Vinayak's native telegram.updates source to parse the last active sender."""
+    """Queries Vinayak's native telegram.updates source to parse the last active sender, falling back to TELEGRAM_CHAT_ID."""
+    env_chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    if env_chat_id:
+        try:
+            return int(env_chat_id)
+        except ValueError:
+            pass
     sql = "SELECT chat_id FROM telegram.updates ORDER BY update_id DESC LIMIT 1"
     rows = run_coral(sql)
-    if rows and isinstance(rows, list) and "chat_id" in rows[0]:
+    if rows and isinstance(rows, list) and len(rows) > 0 and "chat_id" in rows[0]:
         return rows[0]["chat_id"]
     return None
 
@@ -354,6 +366,11 @@ class HelpRequest(BaseModel):
 
 @app.post("/api/help")
 def post_help(req: HelpRequest):
+    summary_keywords = ["summary", "digest", "briefing", "overview", "what's new", "whats new"]
+    question_clean = req.question.strip().lower()
+    if any(k in question_clean for k in summary_keywords):
+        return {"answer": generate_consolidated_summary(format="markdown")}
+
     system_prompt = (
         "You are ContriMatch's help assistant. Only answer questions about: "
         "ContriMatch features, open source contributions, GitHub issues/PRs, "
@@ -398,7 +415,11 @@ def get_jobs(search: str = "", category: str = "Software Development", location:
         conditions.append(f"category = '{category}'")
     
     if location:
-        conditions.append(f"candidate_required_location LIKE '%{location}%'")
+        loc_lower = location.lower().strip()
+        if loc_lower == "global":
+            conditions.append("(candidate_required_location LIKE '%Worldwide%' OR candidate_required_location LIKE '%Remote%' OR candidate_required_location LIKE '%Anywhere%')")
+        else:
+            conditions.append(f"candidate_required_location LIKE '%{location}%'")
     if tech:
         conditions.append(f"tags LIKE '%{tech}%'")
     if job_type:
@@ -419,7 +440,12 @@ def get_jobs(search: str = "", category: str = "Software Development", location:
 def get_adzuna(what: str = "developer"):
     """Queries Vinayak's newly upstreamed Adzuna job search table function."""
     sql = f"SELECT title, company, redirect_url AS url, location, salary_max FROM adzuna.search_jobs(what => '{what}') LIMIT 15"
-    return {"source": "adzuna", "query": sql, "data": run_coral(sql)}
+    try:
+        data = run_coral(sql)
+    except Exception as e:
+        print(f"Error querying Adzuna: {e}")
+        data = []
+    return {"source": "adzuna", "query": sql, "data": data}
 
 
 
@@ -525,59 +551,150 @@ async def send_to_telegram(req: TelegramSendRequest):
     return {"status": "success"}
 
 
+def generate_consolidated_summary(format: str = "html") -> str:
+    # 1. Fetch top 3 GitHub issues (with PR-exclusion and comments/assignee filters)
+    try:
+        issues_sql = (
+            "SELECT title, html_url FROM github.issues "
+            "WHERE owner = 'withcoral' AND repo = 'coral' AND state = 'open' AND assignee__login IS NULL "
+            "AND comments < 3 "
+            "AND html_url NOT LIKE '%/pull/%' "
+            "AND title NOT IN (SELECT title FROM github.pulls WHERE owner = 'withcoral' AND repo = 'coral' AND state = 'open') "
+            "LIMIT 3"
+        )
+        issues = run_coral(issues_sql)
+    except Exception as e:
+        print(f"Error fetching issues for summary: {e}")
+        issues = []
+
+    # 2. Fetch top 3 Remotive jobs
+    try:
+        remotive = run_coral("SELECT title, company_name, url FROM remotive.jobs WHERE category = 'Software Development' LIMIT 3")
+    except Exception as e:
+        print(f"Error fetching Remotive jobs for summary: {e}")
+        remotive = []
+
+    # 3. Fetch top 3 Adzuna jobs
+    try:
+        adzuna = run_coral("SELECT title, company, redirect_url AS url FROM adzuna.search_jobs(what => 'developer') LIMIT 3")
+    except Exception as e:
+        print(f"Error fetching Adzuna jobs for summary: {e}")
+        adzuna = []
+
+    # 4. Fetch top 3 HackerNews articles
+    try:
+        news = run_coral("SELECT title, url FROM hn.search WHERE query = 'open source' LIMIT 3")
+    except Exception as e:
+        print(f"Error fetching news for summary: {e}")
+        news = []
+
+    if format == "html":
+        digest_msg = "🚀 <b>ContriMatch Dynamic Workspace Digest</b>\n\n"
+        
+        # 1. GitHub Issues
+        digest_msg += "📋 <b>Unassigned OSS Bugs (withcoral/coral):</b>\n"
+        if issues:
+            for i in issues:
+                url = i.get("html_url") or i.get("url") or "#"
+                digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(i.get('title'))}</a>\n"
+        else:
+            digest_msg += "🏝️ No unassigned open issues found.\n"
+            
+        # 2. Remotive Jobs
+        digest_msg += "\n💼 <b>Top Openings on Remotive (Software):</b>\n"
+        if remotive:
+            for r in remotive:
+                url = r.get("url") or "#"
+                digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(r.get('title'))}</a> at <i>{escape_html(r.get('company_name'))}</i>\n"
+        else:
+            digest_msg += "🏝️ No Remotive listings found.\n"
+            
+        # 3. Adzuna Jobs
+        digest_msg += "\n🌍 <b>Top Openings on Adzuna (Developer):</b>\n"
+        if adzuna:
+            for a in adzuna:
+                url = a.get("url") or a.get("redirect_url")
+                if not url or str(url).strip().lower() == "none":
+                    digest_msg += f"• {escape_html(a.get('title'))} at <i>{escape_html(a.get('company'))}</i>\n"
+                else:
+                    digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(a.get('title'))}</a> at <i>{escape_html(a.get('company'))}</i>\n"
+        else:
+            digest_msg += "🏝️ No Adzuna listings found.\n"
+
+        # 4. HackerNews News
+        digest_msg += "\n📰 <b>Top Tech News (HackerNews):</b>\n"
+        if news:
+            for n in news:
+                url = n.get("url") or "#"
+                digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(n.get('title'))}</a>\n"
+        else:
+            digest_msg += "🏝️ No HackerNews articles found.\n"
+            
+        # 5. Cross-Source JOIN summary
+        digest_msg += (
+            f"\n⚡ <b>Cross-Source Intelligence Summary:</b>\n"
+            f"Matched open issues in <code>withcoral/coral</code> against active Software positions in <code>remotive.jobs</code>. "
+            f"You can execute live custom SQL JOIN operations via the dashboard or by chatting with the bot directly!"
+        )
+    else:
+        # Markdown format for Help Assistant
+        digest_msg = "### 🚀 ContriMatch Dynamic Workspace Digest\n\n"
+        
+        # 1. GitHub Issues
+        digest_msg += "#### 📋 Unassigned OSS Bugs (withcoral/coral):\n"
+        if issues:
+            for i in issues:
+                url = i.get("html_url") or i.get("url") or "#"
+                digest_msg += f"- [{i.get('title')}]({url})\n"
+        else:
+            digest_msg += "No unassigned open issues found.\n"
+            
+        # 2. Remotive Jobs
+        digest_msg += "\n#### 💼 Top Openings on Remotive (Software):\n"
+        if remotive:
+            for r in remotive:
+                url = r.get("url") or "#"
+                digest_msg += f"- [{r.get('title')}]({url}) at *{r.get('company_name')}*\n"
+        else:
+            digest_msg += "No Remotive listings found.\n"
+            
+        # 3. Adzuna Jobs
+        digest_msg += "\n#### 🌍 Top Openings on Adzuna (Developer):\n"
+        if adzuna:
+            for a in adzuna:
+                url = a.get("url") or a.get("redirect_url")
+                if not url or str(url).strip().lower() == "none":
+                    digest_msg += f"- {a.get('title')} at *{a.get('company')}*\n"
+                else:
+                    digest_msg += f"- [{a.get('title')}]({url}) at *{a.get('company')}*\n"
+        else:
+            digest_msg += "No Adzuna listings found.\n"
+
+        # 4. HackerNews News
+        digest_msg += "\n#### 📰 Top Tech News (HackerNews):\n"
+        if news:
+            for n in news:
+                url = n.get("url") or "#"
+                digest_msg += f"- [{n.get('title')}]({url})\n"
+        else:
+            digest_msg += "No HackerNews articles found.\n"
+            
+        digest_msg += (
+            f"\n#### ⚡ Cross-Source Intelligence Summary:\n"
+            f"Matched open issues in `withcoral/coral` against active Software positions in `remotive.jobs`. "
+            f"You can execute live custom SQL JOIN operations via the dashboard or by chatting with the bot directly!"
+        )
+        
+    return digest_msg
+
+
 @app.get("/api/telegram/digest")
 async def push_digest():
     chat_id = get_latest_chat_id()
     if not chat_id:
         raise HTTPException(status_code=400, detail="Bot alignment inactive. Initialize chat history first.")
 
-    # Fetch top 3 issues
-    issues = run_coral("SELECT title, html_url FROM github.issues WHERE owner = 'withcoral' AND repo = 'coral' AND state = 'open' AND assignee__login IS NULL LIMIT 3")
-    
-    # Fetch top 3 Remotive jobs
-    remotive = run_coral("SELECT title, company_name, url FROM remotive.jobs WHERE category = 'Software Development' LIMIT 3")
-    
-    # Fetch top 3 Adzuna jobs
-    adzuna = run_coral("SELECT title, company, redirect_url AS url FROM adzuna.search_jobs(what => 'developer') LIMIT 3")
-
-    digest_msg = "🚀 <b>ContriMatch Dynamic Workspace Digest</b>\n\n"
-    
-    # 1. GitHub Issues
-    digest_msg += "📋 <b>Unassigned OSS Bugs (withcoral/coral):</b>\n"
-    if issues:
-        for i in issues:
-            url = i.get("html_url") or i.get("url") or "#"
-            digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(i.get('title'))}</a>\n"
-    else:
-        digest_msg += "🏝️ No unassigned open issues found.\n"
-        
-    # 2. Remotive Jobs
-    digest_msg += "\n💼 <b>Top Openings on Remotive (Software):</b>\n"
-    if remotive:
-        for r in remotive:
-            url = r.get("url") or "#"
-            digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(r.get('title'))}</a> at <i>{escape_html(r.get('company_name'))}</i>\n"
-    else:
-        digest_msg += "🏝️ No Remotive listings found.\n"
-        
-    # 3. Adzuna Jobs
-    digest_msg += "\n🌍 <b>Top Openings on Adzuna (Developer):</b>\n"
-    if adzuna:
-        for a in adzuna:
-            url = a.get("url") or a.get("redirect_url")
-            if not url or str(url).strip().lower() == "none":
-                digest_msg += f"• {escape_html(a.get('title'))} at <i>{escape_html(a.get('company'))}</i>\n"
-            else:
-                digest_msg += f"• <a href='{escape_html(url)}'>{escape_html(a.get('title'))}</a> at <i>{escape_html(a.get('company'))}</i>\n"
-    else:
-        digest_msg += "🏝️ No Adzuna listings found.\n"
-        
-    # 4. Cross-Source JOIN summary
-    digest_msg += (
-        f"\n⚡ <b>Cross-Source Intelligence Summary:</b>\n"
-        f"Matched open issues in <code>withcoral/coral</code> against active Software positions in <code>remotive.jobs</code>. "
-        f"You can execute live custom SQL JOIN operations via the dashboard or by chatting with the bot directly!"
-    )
+    digest_msg = generate_consolidated_summary(format="html")
 
     async with httpx.AsyncClient() as client:
         tgt = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
@@ -772,6 +889,19 @@ def ask_agent(req: AskRequest):
     # Step 1: Initial natural language compilation (with context)
     sql = nl_to_sql(req.question, GEMINI_API_KEY, req.history)
 
+    sql_stripped = sql.strip()
+    is_sql = sql_stripped.upper().startswith("SELECT") or sql_stripped.upper().startswith("WITH")
+
+    if not is_sql:
+        return {
+            "question": req.question,
+            "sql": "",
+            "data": [],
+            "count": 0,
+            "conversational_answer": sql,
+            "healed": False
+        }
+
     try:
         # Attempt primary execution
         data = run_coral(sql)
@@ -846,6 +976,16 @@ def start_telegram_polling():
                         if not user_prompt or user_prompt.startswith("/"):
                             continue # Skip empty messages or standard slash routing commands
                             
+                        # Intercept summary request keywords
+                        summary_keywords = ["summary", "digest", "briefing", "overview", "what's new", "whats new"]
+                        user_prompt_clean = user_prompt.strip().lower()
+                        if any(k in user_prompt_clean for k in summary_keywords):
+                            reply = generate_consolidated_summary(format="html")
+                            async with httpx.AsyncClient() as client:
+                                tgt = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+                                await client.post(tgt, json={"chat_id": chat_id, "text": reply, "parse_mode": "HTML"})
+                            continue
+
                         # Telegram guardrail check
                         msg_words = [w.strip(".,!?;:()\"'").lower() for w in user_prompt.split()]
                         if any(w in ['joke', 'story', 'poem', 'weather', 'cricket', 'movie', 'funny'] for w in msg_words):
@@ -860,6 +1000,18 @@ def start_telegram_polling():
                         # Route the plain text question through the autonomous ask core (with history)
                         ai_payload = ask_agent(AskRequest(question=user_prompt, history=history))
                         
+                        if "conversational_answer" in ai_payload:
+                            reply = f"🤖 <b>ContriMatch Agent Response:</b>\n\n{escape_html(ai_payload['conversational_answer'])}"
+                            history.append({
+                                "question": user_prompt,
+                                "answer": ai_payload["conversational_answer"]
+                            })
+                            TELEGRAM_CHAT_HISTORIES[chat_id] = history[-5:]
+                            async with httpx.AsyncClient() as client:
+                                tgt = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+                                await client.post(tgt, json={"chat_id": chat_id, "text": reply, "parse_mode": "HTML"})
+                            continue
+
                         # Store history if SQL was successfully generated
                         if "sql" in ai_payload and ai_payload["sql"]:
                             history.append({
@@ -871,7 +1023,7 @@ def start_telegram_polling():
                         # Format a summary string response
                         reply = f"🤖 <b>ContriMatch Agent Response:</b>\n\n"
                         reply += f"❓ <b>Question:</b> {escape_html(user_prompt)}\n"
-                        if "sql" in ai_payload:
+                        if "sql" in ai_payload and ai_payload["sql"]:
                             reply += f"<code>{escape_html(ai_payload['sql'])}</code>\n\n"
                         
                         if ai_payload.get("error"):

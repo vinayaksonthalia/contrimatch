@@ -78,6 +78,8 @@ You can JOIN tables from different sources.
 8. For articles, use devto.articles with tag filter
 9. When user mentions a specific repo, parse "owner/repo" into owner and repo filters
 10. If user asks about "my repos" or general GitHub, use owner='withcoral' repo='coral' as default
+11. For github.issues query, always filter out issues where a PR has already been opened for it by ensuring the issue title is not in the list of open pull request titles: `AND title NOT IN (SELECT title FROM github.pulls WHERE owner = '<owner>' AND repo = '<repo>' AND state = 'open')`. Also ensure `assignee__login IS NULL`, `comments < 3`, and exclude PR links using `html_url NOT LIKE '%/pull/%'`.
+12. If the user is asking a conversational question, greeting (e.g., 'hello', 'who are you'), or general query that does not require database records, reply with a direct, concise conversational text answer. Do NOT generate a SQL query starting with SELECT or WITH for conversational queries.
 
 ## Guidelines:
 - To prevent 60-second execution timeouts on exceptionally massive external repositories (such as microsoft/TypeScript), avoid combining multiple deep-scanning filters like date ranges with null assignee lookups on massive datasets. For the demonstration profile, prefer standard-sized codebases.

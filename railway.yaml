@@ -14,4 +14,7 @@ services:
       GITHUB_TOKEN: "${{GITHUB_TOKEN}}"
       GEMINI_API_KEY: "${{GEMINI_API_KEY}}"
       TELEGRAM_BOT_TOKEN: "${{TELEGRAM_BOT_TOKEN}}"
+      TELEGRAM_CHAT_ID: "${{TELEGRAM_CHAT_ID}}"
+      ADZUNA_APP_ID: "${{ADZUNA_APP_ID}}"
+      ADZUNA_APP_KEY: "${{ADZUNA_APP_KEY}}"
       GEMINI_MODEL: "gemini-3.5-flash"

@@ -361,31 +361,115 @@ async function reloadIssues() {
   loadIssues();
 }
 
+// Curated keyword-to-technology mapping
+const SKILL_MAP = [
+  { keywords: ['render', 'railway', 'deploy', 'docker', 'dockerfile'], tech: ['python', 'docker'] },
+  { keywords: ['telegram', 'bot'], tech: ['python', 'telegram'] },
+  { keywords: ['ui', 'react', 'vite', 'frontend', 'app.js', 'style.css', 'index.html'], tech: ['react', 'javascript', 'typescript'] },
+  { keywords: ['db', 'sql', 'postgres', 'mysql', 'sqlite', 'database', 'adzuna', 'hn', 'devto', 'maven'], tech: ['sql'] },
+  { keywords: ['api', 'rust', 'bindings', 'cargo', 'crates', 'coral-app', 'coral-engine'], tech: ['rust'] },
+  { keywords: ['maven', 'java', 'spring'], tech: ['java'] }
+];
+
+function getTechFromPRs(prs) {
+  const matchedTech = new Set();
+  prs.forEach(pr => {
+    const title = (pr.title || "").toLowerCase();
+    const repo = (pr.repo || "").toLowerCase();
+    const combined = `${title} ${repo}`;
+    
+    SKILL_MAP.forEach(mapping => {
+      if (mapping.keywords.some(kw => combined.includes(kw))) {
+        mapping.tech.forEach(t => matchedTech.add(t));
+      }
+    });
+  });
+  return Array.from(matchedTech);
+}
+
+function updateContributionTechTags(techs) {
+  const jobsEl = document.getElementById("jobs-contrib-tech");
+  const jobsListEl = document.getElementById("jobs-contrib-tech-list");
+  const adzunaEl = document.getElementById("adzuna-contrib-tech");
+  const adzunaListEl = document.getElementById("adzuna-contrib-tech-list");
+  
+  if (!techs || techs.length === 0) {
+    if (jobsEl) jobsEl.style.display = "none";
+    if (adzunaEl) adzunaEl.style.display = "none";
+    return;
+  }
+  
+  // Show panels
+  if (jobsEl) jobsEl.style.display = "flex";
+  if (adzunaEl) adzunaEl.style.display = "flex";
+  
+  const generateBadges = (targetInputId, reloadFuncStr) => {
+    return techs.map(t => {
+      return `<span class="tech-badge" style="background: var(--primary-opacity, rgba(59, 130, 246, 0.15)); border: 1px solid var(--border); color: var(--accent-light); padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 10px; transition: all 0.2s;" onclick="selectContribTech('${targetInputId}', '${t}', '${reloadFuncStr}')">${t}</span>`;
+    }).join(" ");
+  };
+  
+  if (jobsListEl) jobsListEl.innerHTML = generateBadges("jobs-tech-input", "reloadJobs");
+  if (adzunaListEl) adzunaListEl.innerHTML = generateBadges("adzuna-query-input", "reloadAdzuna");
+  
+  // Auto-default the input fields on first run / if empty
+  const jobsTechInput = document.getElementById("jobs-tech-input");
+  if (jobsTechInput && !jobsTechInput.value.trim() && techs.length > 0) {
+    jobsTechInput.value = techs[0];
+    loadJobs();
+  }
+  
+  const adzunaQueryInput = document.getElementById("adzuna-query-input");
+  if (adzunaQueryInput && (adzunaQueryInput.value.trim() === "" || adzunaQueryInput.value.trim() === "developer") && techs.length > 0) {
+    adzunaQueryInput.value = techs[0];
+    loadAdzuna();
+  }
+}
+
+function selectContribTech(inputId, tech, reloadFuncStr) {
+  const input = document.getElementById(inputId);
+  if (input) {
+    input.value = tech;
+    if (reloadFuncStr === "reloadJobs") {
+      reloadJobs();
+    } else if (reloadFuncStr === "reloadAdzuna") {
+      reloadAdzuna();
+    }
+  }
+}
+
+window.selectContribTech = selectContribTech;
+
+
 // ─── Load: Workspace (GitHub Pulls) ────────────────────────────────
 async function loadWorkspace() {
   const el = document.getElementById("workspace-body");
   const user = document.getElementById("workspace-user-input").value.trim() || "vinayaksonthalia";
-
+ 
   startPanelTimeline("workspace-body", [
     "🐙 Fetching active pull requests...",
     "👤 Filtering on user_login context...",
     "📂 Verifying check status and reviews...",
     "✨ Compiling personal contribution stats..."
   ]);
-
+ 
   try {
     const res = await fetch(`${API}/workspace?user=${encodeURIComponent(user)}`);
     const json = await res.json();
     const data = json.data || [];
     currentPrsForTips = data;
-
+ 
     stopPanelTimeline("workspace-body");
+ 
+    // Extract tech matching the user's contributions
+    const prTechs = getTechFromPRs(data);
+    updateContributionTechTags(prTechs);
 
     if (!data.length) {
       el.innerHTML = getEmptyStateHTML("No Workspace Branches", `No pull requests found for developer '${user}'.`);
       return;
     }
-
+ 
     el.innerHTML = data
       .map(
         (d) => {
@@ -407,13 +491,13 @@ async function loadWorkspace() {
         }
       )
       .join("");
-
+ 
   } catch (err) {
     stopPanelTimeline("workspace-body");
     el.innerHTML = `<div class="error-msg">Failed to sync workspace: ${esc(err.message)}</div>`;
   }
 }
-
+ 
 async function reloadWorkspace() {
   loadWorkspace();
 }
@@ -1036,6 +1120,18 @@ async function askAgent() {
 
     stopPanelTimeline("ask-data-wrapper");
 
+    // Show conversational answer if any
+    if (json.conversational_answer) {
+      sqlEl.textContent = "-- 🤖 Direct response (No database query needed)";
+      document.getElementById("ask-data-wrapper").innerHTML = `
+        <div style="padding: 16px; line-height: 1.6; color: var(--text-primary); font-size: 14px; background: var(--glass); border-radius: 8px; border: 1px solid var(--border); text-align: left;">
+          ${esc(json.conversational_answer).replace(/\n/g, '<br>')}
+        </div>
+      `;
+      countEl.textContent = "0";
+      return;
+    }
+
     // Show generated SQL
     if (json.sql) {
       sqlEl.textContent = json.sql;
@@ -1515,8 +1611,31 @@ function saveHelpChat(question, answer) {
   renderHelpChat();
 }
 
-function askHelpPreset(presetName) {
+async function askHelpPreset(presetName) {
   let answer = "";
+  if (presetName === "Get Workspace Digest") {
+    saveHelpChat(presetName, "🤖 Fetching consolidated summary digest from workspace nodes...");
+    try {
+      const res = await fetch(`${API}/help`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: "Give me a summary of all things", history: [] })
+      });
+      const json = await res.json();
+      answer = json.answer || "Could not retrieve digest.";
+    } catch (e) {
+      answer = `Error retrieving digest: ${e.message}`;
+    }
+    // Update the last message in history with the actual answer
+    let history = JSON.parse(localStorage.getItem("helpHistory")) || [];
+    if (history.length > 0 && history[history.length - 1].question === presetName) {
+      history[history.length - 1].answer = answer;
+      localStorage.setItem("helpHistory", JSON.stringify(history));
+      renderHelpChat();
+    }
+    return;
+  }
+
   if (presetName === "Forgot Password") {
     answer = "Send any message to your Telegram bot first, then click Settings → Forgot Password. A temp password will arrive on Telegram.";
   } else if (presetName === "Push Digest") {

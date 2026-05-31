@@ -135,6 +135,10 @@
           </select>
           <button class="btn btn-sm" onclick="resetJobFilters()" style="padding: 2px 8px; font-size: 11px;">Reset</button>
         </div>
+        <div id="jobs-contrib-tech" style="display: none; padding: 6px 16px; font-size: 11px; color: var(--text-secondary); background: var(--bg-base); border-bottom: 1px solid var(--border); gap: 8px; align-items: center; flex-wrap: wrap;">
+          <span>🎯 Contrib Tech:</span>
+          <div id="jobs-contrib-tech-list" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+        </div>
         <div class="card-body" id="jobs-body">
           <div class="loading"><div class="spinner"></div> Querying Remotive…</div>
         </div>
@@ -231,6 +235,10 @@
           <input type="text" id="adzuna-location-input" placeholder="Location (optional)" class="header-input" style="flex: 1.2; min-width: 0;" onkeydown="if(event.key==='Enter') reloadAdzuna()">
           <input type="text" id="adzuna-type-input" placeholder="Type (optional)" class="header-input" style="flex: 1;" onkeydown="if(event.key==='Enter') reloadAdzuna()">
           <button class="btn btn-sm" onclick="resetAdzunaFilters()" style="padding: 2px 8px; font-size: 11px;">Reset</button>
+        </div>
+        <div id="adzuna-contrib-tech" style="display: none; padding: 6px 16px; font-size: 11px; color: var(--text-secondary); background: var(--bg-base); border-bottom: 1px solid var(--border); gap: 8px; align-items: center; flex-wrap: wrap;">
+          <span>🎯 Contrib Tech:</span>
+          <div id="adzuna-contrib-tech-list" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
         </div>
         <div class="card-body" id="adzuna-body">
           <div class="loading"><div class="spinner"></div> Querying Adzuna…</div>
@@ -422,6 +430,7 @@
       <div>
         <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; text-align: left;">Quick Actions</div>
         <div class="help-presets" style="display: flex; flex-direction: column; gap: 6px;">
+          <button class="btn btn-sm" onclick="askHelpPreset('Get Workspace Digest')" style="font-size: 11px; padding: 6px 10px; justify-content: flex-start; text-align: left; width: 100%; border: 1px solid var(--border); background: var(--bg-elevated); font-weight: bold; color: var(--accent-light);">🚀 Get Workspace Digest</button>
           <button class="btn btn-sm" onclick="askHelpPreset('Forgot Password')" style="font-size: 11px; padding: 6px 10px; justify-content: flex-start; text-align: left; width: 100%; border: 1px solid var(--border); background: var(--bg-elevated);">🔑 Forgot Password</button>
           <button class="btn btn-sm" onclick="askHelpPreset('Push Digest')" style="font-size: 11px; padding: 6px 10px; justify-content: flex-start; text-align: left; width: 100%; border: 1px solid var(--border); background: var(--bg-elevated);">✈️ How to use Push Digest</button>
           <button class="btn btn-sm" onclick="askHelpPreset('Filter jobs')" style="font-size: 11px; padding: 6px 10px; justify-content: flex-start; text-align: left; width: 100%; border: 1px solid var(--border); background: var(--bg-elevated);">💼 How to filter jobs</button>
