@@ -3,7 +3,7 @@
  * Connects to FastAPI backend (port 8000) and renders Coral SQL results.
  */
 
-const API = "http://localhost:8000/api";
+const API = "/api";
 
 let currentAskResults = null;
 let showRawJson = false;
