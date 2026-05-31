@@ -1818,7 +1818,10 @@ function startTour(isManual = false) {
   
   // Open layout modal states
   document.getElementById("tour-overlay").classList.add("active");
-  document.getElementById("tour-card").classList.add("active");
+  const tourDialog = document.getElementById("tour-card");
+  if (!tourDialog.open) {
+    tourDialog.showModal(); // Puts the card in the browser's top layer — above ALL z-indexes
+  }
   
   currentTourStep = 0;
   showTourStep(currentTourStep);
@@ -1835,7 +1838,10 @@ function endTour() {
   
   // Close states
   document.getElementById("tour-overlay").classList.remove("active");
-  document.getElementById("tour-card").classList.remove("active");
+  const tourDialog = document.getElementById("tour-card");
+  if (tourDialog.open) {
+    tourDialog.close();
+  }
   
   removeTourHighlights();
   currentTourStep = -1;
@@ -1910,6 +1916,12 @@ window.startTour = startTour;
 window.endTour = endTour;
 window.nextTourStep = nextTourStep;
 window.prevTourStep = prevTourStep;
+
+// Handle Escape key — dialog fires 'cancel' before closing, clean up tour state
+document.getElementById("tour-card").addEventListener("cancel", (e) => {
+  e.preventDefault(); // Prevent default close so we run our cleanup
+  endTour();
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   // Apply stored theme if present

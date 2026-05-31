@@ -460,7 +460,7 @@
   <!-- ─── Interactive Tour Guide Onboarding ────────────────────────── -->
   <div class="tour-overlay" id="tour-overlay" onclick="endTour()"></div>
   
-  <div class="tour-card" id="tour-card">
+  <dialog class="tour-card" id="tour-card">
     <div class="tour-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
       <h3 id="tour-title" style="font-size: 13px; font-weight: 700; color: var(--accent-light); margin: 0;">Step Title</h3>
       <button class="close-btn" onclick="endTour()" style="font-size: 20px; line-height: 1; padding: 0; cursor: pointer; background: transparent; border: none; color: var(--text-secondary);">&times;</button>
@@ -486,7 +486,7 @@
         <button class="btn btn-sm" id="tour-next-btn" onclick="nextTourStep()" style="font-family: var(--font-sans);">Next</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="app.js"></script>
 </body>

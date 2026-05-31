@@ -1154,16 +1154,22 @@ body.tour-active .stats-bar {
   border-radius: var(--radius);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 20px var(--accent-glow);
   padding: 20px;
-  z-index: 2147483647 !important;
   display: none;
   flex-direction: column;
   opacity: 0;
   transition: opacity 0.3s ease;
   border-left: 4px solid var(--accent);
+  color: inherit;
+  margin: 0;
 }
-.tour-card.active {
+/* When dialog is open (via .showModal()), render as flex */
+.tour-card[open] {
   display: flex;
   opacity: 1;
+}
+/* Make the dialog's own backdrop transparent — we use our own overlay div */
+.tour-card::backdrop {
+  background: transparent;
 }
 
 body.light-theme .tour-card {
