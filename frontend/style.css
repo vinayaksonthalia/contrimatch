@@ -1143,8 +1143,8 @@ body.tour-active .stats-bar {
 
 .tour-card {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  inset: auto 24px 24px auto;
+  margin: 0;
   width: 420px;
   max-width: 90%;
   background: rgba(17, 18, 25, 0.85);
