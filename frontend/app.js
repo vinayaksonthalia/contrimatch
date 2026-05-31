@@ -45,7 +45,10 @@ async function sendDigest() {
   try {
     const res = await fetch(`${API}/telegram/digest`);
     if (res.ok) alert("🚀 Dynamic summary digest dispatched directly to Telegram!");
-    else alert("⚠️ Could not compile active update frames.");
+    else {
+      const err = await res.json().catch(() => null);
+      alert(`⚠️ Digest push failed: ${err?.detail || 'Unknown error. Check that TELEGRAM_CHAT_ID is set.'}`);
+    }
   } catch (e) { alert(`Error: ${e.message}`); }
   finally { toggleElementLoading("digest-btn", false); }
 }
@@ -1639,7 +1642,7 @@ async function askHelpPreset(presetName) {
   if (presetName === "Forgot Password") {
     answer = "Send any message to your Telegram bot first, then click Settings → Forgot Password. A temp password will arrive on Telegram.";
   } else if (presetName === "Push Digest") {
-    answer = "Click Push Digest in the top header. Make sure your Telegram bot has received at least one message first.";
+    answer = "Click Push Digest in the top header. If TELEGRAM_CHAT_ID is set, it works immediately. Otherwise, send any message to the Telegram bot first.";
   } else if (presetName === "Filter jobs") {
     answer = "Use the Location and Tech Stack inputs in the Remote Jobs panel. Type India for India-specific jobs or React for React roles.";
   } else if (presetName === "How to contribute to OSS") {
