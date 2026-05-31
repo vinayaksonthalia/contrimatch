@@ -34,10 +34,38 @@ IMPORTANT: Return ONLY the raw SQL query. No markdown, no code fences, no explan
 
 ## Cross-Source JOINs:
 You can JOIN tables from different sources.
-- IMPORTANT: When performing cross-source JOINs involving `remotive.jobs`, you MUST join using the condition `ON r.tags LIKE '%tech%'` (e.g., `ON r.tags LIKE '%react%'`). You must NEVER use `ON r.search = 'tech'`. The `search` column is a query parameter filter, NOT a queryable schema column.
-Examples:
-- github.issues g JOIN remotive.jobs r ON r.tags LIKE '%react%'
-- hn.search h JOIN devto.articles d ON d.tag = 'javascript'
+- IMPORTANT: When joining independent entities from different sources (like issues x jobs, or news x articles), standard JOINs create huge Cartesian products resulting in duplicate records. You MUST use Common Table Expressions (CTEs) with `ROW_NUMBER() OVER ()` to zip them 1-to-1.
+- Examples:
+  - Zipping github.issues and remotive.jobs:
+    WITH numbered_issues AS (
+        SELECT title AS issue, html_url AS issue_url, ROW_NUMBER() OVER () as rn
+        FROM github.issues
+        WHERE owner = 'withcoral' AND repo = 'coral' AND state = 'open'
+    ),
+    numbered_jobs AS (
+        SELECT title AS job, company_name, url AS job_url, ROW_NUMBER() OVER () as rn
+        FROM remotive.jobs
+        WHERE tags LIKE '%rust%'
+    )
+    SELECT g.issue, g.issue_url, r.job, r.company_name, r.job_url
+    FROM numbered_issues g
+    JOIN numbered_jobs r ON g.rn = r.rn
+    LIMIT 10;
+  - Zipping HackerNews and DEV.to:
+    WITH numbered_hn AS (
+        SELECT title AS trending, url AS hn_url, ROW_NUMBER() OVER (ORDER BY points DESC) as rn
+        FROM hn.search
+        WHERE query = 'javascript programming'
+    ),
+    numbered_devto AS (
+        SELECT title AS article, url AS article_url, ROW_NUMBER() OVER (ORDER BY positive_reactions_count DESC) as rn
+        FROM devto.articles
+        WHERE tag = 'javascript'
+    )
+    SELECT h.trending, h.hn_url, d.article, d.article_url
+    FROM numbered_hn h
+    JOIN numbered_devto d ON h.rn = d.rn
+    LIMIT 8;
 
 ## Rules:
 1. ALWAYS include required filters (owner+repo for github, query for hn.search)
@@ -45,7 +73,7 @@ Examples:
 3. Use table aliases (g=github, r=remotive, a=adzuna, h=hn, d=devto)
 4. Column separator in GitHub is double underscore: user__login NOT user_login
 5. For job searches, use BOTH sources. First query remotive.jobs with search filter, then also query adzuna.search_jobs(what => '...'). If the user asks for jobs, generate a UNION query combining both sources like: SELECT title, company_name AS company, url FROM remotive.jobs WHERE search = 'python' UNION ALL SELECT title, company, redirect_url AS url FROM adzuna.search_jobs(what => 'python') LIMIT 10
-6. For any job search mentioning "adzuna", always utilize the adzuna.search_jobs(what => '...') table function. Never map adzuna requests to remotive.jobs. Remember to alias 'redirect_url AS url' to align with the schema. For cross-source JOINs involving remotive.jobs, the condition must use 'ON r.tags LIKE "%tech%"' instead of referencing 'r.search'. The 'search' filter is a query parameter function filter, not a queryable schema column.
+6. For any job search mentioning "adzuna", always utilize the adzuna.search_jobs(what => '...') table function. Never map adzuna requests to remotive.jobs. Remember to alias 'redirect_url AS url' to align with the schema. For cross-source JOINs involving remotive.jobs, you MUST use CTEs with ROW_NUMBER() to zip them with other sources, and the remotive.jobs subquery filter condition must use 'tags LIKE "%tech%"' instead of referencing 'r.search'. The 'search' filter is a query parameter function filter, not a queryable schema column.
 7. For tech news, always use the fully qualified table name hn.search with a query filter (e.g., SELECT title, url FROM hn.search WHERE query = 'open source' LIMIT 10). Never generate 'FROM hn' directly under any circumstances.
 8. For articles, use devto.articles with tag filter
 9. When user mentions a specific repo, parse "owner/repo" into owner and repo filters

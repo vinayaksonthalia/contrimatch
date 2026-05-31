@@ -122,6 +122,11 @@ def health():
     return {"status": "ok", "service": "contrimatch", "sources": 6}
 
 
+@app.get("/api/ping")
+def ping():
+    return {"ok": True, "status": "alive"}
+
+
 
 # ─── Issues (GitHub) ────────────────────────────────────────────────────
 @app.get("/api/issues")
@@ -443,12 +448,20 @@ def get_articles(tag: str = "opensource"):
 @app.get("/api/match")
 def get_matches(owner: str = "facebook", repo: str = "react", tech: str = "react"):
     sql = (
-        f"SELECT g.title AS issue, g.html_url AS issue_url, "
-        f"r.title AS job, r.company_name, r.url AS job_url, r.tags "
-        f"FROM github.issues g "
-        f"JOIN remotive.jobs r ON r.tags LIKE '%{tech}%' "
-        f"WHERE g.owner = '{owner}' AND g.repo = '{repo}' AND g.state = 'open' "
-        f"ORDER BY g.created_at DESC LIMIT 10"
+        f"WITH numbered_issues AS ("
+        f"  SELECT title AS issue, html_url AS issue_url, ROW_NUMBER() OVER (ORDER BY created_at DESC) as rn "
+        f"  FROM github.issues "
+        f"  WHERE owner = '{owner}' AND repo = '{repo}' AND state = 'open'"
+        f"),"
+        f"numbered_jobs AS ("
+        f"  SELECT title AS job, company_name, url AS job_url, tags, ROW_NUMBER() OVER (ORDER BY publication_date DESC) as rn "
+        f"  FROM remotive.jobs "
+        f"  WHERE tags LIKE '%{tech}%'"
+        f")"
+        f"SELECT g.issue, g.issue_url, r.job, r.company_name, r.job_url, r.tags "
+        f"FROM numbered_issues g "
+        f"JOIN numbered_jobs r ON g.rn = r.rn "
+        f"LIMIT 10"
     )
     return {
         "source": f"github × remotive (cross-source JOIN on '{tech}')",
@@ -461,12 +474,20 @@ def get_matches(owner: str = "facebook", repo: str = "react", tech: str = "react
 @app.get("/api/trending")
 def get_trending(topic: str = "javascript"):
     sql = (
-        f"SELECT h.title AS trending, h.points, h.url AS hn_url, "
-        f"d.title AS article, d.url AS article_url, d.positive_reactions_count "
-        f"FROM hn.search h "
-        f"JOIN devto.articles d ON d.tag = '{topic}' "
-        f"WHERE h.query = '{topic} programming' "
-        f"ORDER BY h.points DESC LIMIT 8"
+        f"WITH numbered_hn AS ("
+        f"  SELECT title AS trending, points, url AS hn_url, ROW_NUMBER() OVER (ORDER BY points DESC) as rn "
+        f"  FROM hn.search "
+        f"  WHERE query = '{topic} programming'"
+        f"),"
+        f"numbered_devto AS ("
+        f"  SELECT title AS article, url AS article_url, positive_reactions_count, ROW_NUMBER() OVER (ORDER BY positive_reactions_count DESC) as rn "
+        f"  FROM devto.articles "
+        f"  WHERE tag = '{topic}'"
+        f")"
+        f"SELECT h.trending, h.points, h.hn_url, d.article, d.article_url, d.positive_reactions_count "
+        f"FROM numbered_hn h "
+        f"JOIN numbered_devto d ON h.rn = d.rn "
+        f"LIMIT 8"
     )
     return {
         "source": f"hackernews × devto (cross-source JOIN on '{topic}')",
@@ -855,8 +876,37 @@ def start_telegram_polling():
     threading.Thread(target=run_in_thread, daemon=True).start()
 
 
+def auto_register_coral_sources():
+    """Auto-register required Coral sources on container startup."""
+    sources = [
+        "github",
+        ("remotive", "withcoral/coral/sources/community/remotive"),
+        ("hn", "withcoral/coral/sources/community/hn"),
+        ("devto", "withcoral/coral/sources/community/devto"),
+        ("telegram", "withcoral/coral/sources/community/telegram"),
+        ("adzuna", "withcoral/coral/sources/community/adzuna"),
+    ]
+    for source in sources:
+        if isinstance(source, tuple):
+            name, path = source
+            cmd = ["coral", "source", "add", path]
+        else:
+            name = source
+            cmd = ["coral", "source", "add", source]
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True, text=True, timeout=30,
+                env=os.environ.copy()
+            )
+            print(f"Coral source '{name}': {result.stdout.strip() or result.stderr.strip()}")
+        except Exception as e:
+            print(f"Could not register coral source '{name}': {e}")
+
+
 @app.on_event("startup")
 def startup_event():
+    auto_register_coral_sources()
     if TELEGRAM_BOT_TOKEN:
         start_telegram_polling()
     else:
@@ -873,8 +923,9 @@ if os.path.isdir(FRONTEND_DIR):
 if __name__ == "__main__":
     import uvicorn
 
-    print("\n  🎯 ContriMatch API starting on http://localhost:8000")
+    port = int(os.environ.get("PORT", 8000))
+    print(f"\n  🎯 ContriMatch API starting on http://localhost:{port}")
     print("  📡 Sources: GitHub · Remotive · HackerNews · DEV.to")
     print("  🤖 NL→SQL: " + ("Enabled" if GEMINI_API_KEY else "Disabled (set GEMINI_API_KEY)"))
     print()
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=port)

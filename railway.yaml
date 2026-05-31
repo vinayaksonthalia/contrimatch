@@ -1,0 +1,17 @@
+version: "2"
+services:
+  contrimatch:
+    source:
+      repo: github.com/vinayaksonthalia/contrimatch
+    build:
+      dockerfile: Dockerfile
+    deploy:
+      startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+      restartPolicyType: ON_FAILURE
+      restartPolicyMaxRetries: 3
+    env:
+      PORT: "${{PORT}}"
+      GITHUB_TOKEN: "${{GITHUB_TOKEN}}"
+      GEMINI_API_KEY: "${{GEMINI_API_KEY}}"
+      TELEGRAM_BOT_TOKEN: "${{TELEGRAM_BOT_TOKEN}}"
+      GEMINI_MODEL: "gemini-3.5-flash"

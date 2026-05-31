@@ -1,0 +1,25 @@
+# Credentials — NEVER include in Docker image
+.env
+config.json
+keys.json
+backend/.env
+backend/config.json
+backend/keys.json
+
+# Python cache
+__pycache__
+*.pyc
+*.pyo
+
+# Git
+.git
+.gitignore
+
+# Docs (not needed at runtime)
+*.md
+
+# macOS junk
+.DS_Store
+
+# Node (not used but just in case)
+node_modules
