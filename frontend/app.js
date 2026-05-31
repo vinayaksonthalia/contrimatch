@@ -1732,6 +1732,179 @@ async function sendHelpMessage() {
   saveHelpChat(question, answer);
 }
 
+// ─── Interactive Onboarding Tour Guide Logic ────────────────────────
+const tourSteps = [
+  {
+    selector: "#issues-card",
+    title: "Step 1: OSS Issues Tracker",
+    description: "Browse live unassigned open bugs and issues from GitHub. You can enter any custom repository in owner/repo format (e.g. <code>facebook/react</code>) and click '+' to filter issues. Click the reload icon (↻) to fetch immediately."
+  },
+  {
+    selector: "#workspace-card",
+    title: "Step 2: Developer Workspace Context",
+    description: "Sync your personal pull requests and active branches here. Change the username directly in the header (e.g., set to your own GitHub profile name) and press Enter to reload your workspace."
+  },
+  {
+    selector: "#jobs-card",
+    title: "Step 3: Remote Job Feed",
+    description: "Discover live remote developer opportunities fetched from Remotive. Filter positions by location, tech stack keywords, or job type (Full-time, Contract, etc.). Click 'Reset' to clear active filters."
+  },
+  {
+    selector: "#telegram-chip",
+    title: "Step 4: Omnichannel Telegram Bot",
+    description: "ContriMatch includes a fully autonomous Telegram agent. Click this chip to launch the bot, where you can chat in natural language to ask questions about your dashboard, jobs, issues, or get summaries."
+  },
+  {
+    selector: "#digest-btn",
+    title: "Step 5: Push Digest to Bot",
+    description: "Click this button to dynamically compile a multi-source digest (GitHub issues, Remotive openings, HackerNews trends, DEV.to guides) and send it directly to your Telegram bot channel."
+  },
+  {
+    selector: "#match-card",
+    title: "Step 6: Cross-Source SQL Match",
+    description: "A live multi-source join! Connect GitHub open issues with Remotive jobs by owner, repository, and tech tag (e.g. <code>react</code>) to automatically match OSS contributions to career opportunities."
+  },
+  {
+    selector: "#news-card",
+    title: "Step 7: Trending Tech News",
+    description: "Monitor developer discussions and announcements. Search HackerNews for specific keywords, sort results locally by points or publication date, and refresh the listing instantly."
+  },
+  {
+    selector: "#articles-card",
+    title: "Step 8: DEV.to Articles Feed",
+    description: "Browse dev blogs and tutorials from DEV.to. Filter by tag (e.g. <code>opensource</code>), sort them locally by reactions or comments, and learn from other contributors."
+  },
+  {
+    selector: "#adzuna-card",
+    title: "Step 9: Global Adzuna Jobs",
+    description: "Search millions of global job openings indexed by Adzuna. Filter by custom keyword search queries, location coordinates, or job type to target specific regional markets."
+  },
+  {
+    selector: "#trending-card",
+    title: "Step 10: News × Articles Trend Correlate",
+    description: "Another powerful join! Run a SQL correlation between HackerNews stories and DEV.to articles on the same topic (e.g. <code>javascript</code>) to link trending stories to matching tutorials."
+  },
+  {
+    selector: "#ask-section",
+    title: "Step 11: Ask ContriMatch (AI Agent)",
+    description: "Our core AI capability! Type any query in plain English (e.g., 'Find React issues with matching python jobs'). The agent translates it into Coral SQL, queries the database, and displays rich matches."
+  },
+  {
+    selector: "#contributions-card",
+    title: "Step 12: My Core Contributions Tracker",
+    description: "Track your contributions across organizations. View pull request statuses (Merged, Active, Closed) grouped by repository, filter by name/status, and click reload to see your latest commits."
+  }
+];
+
+let currentTourStep = -1;
+
+function startTour(isManual = false) {
+  // If not manual, check if the user previously selected "Don't show again"
+  if (!isManual && localStorage.getItem("contrimatch_tour_done") === "true") {
+    return;
+  }
+  
+  // Clear any active highlight classes
+  removeTourHighlights();
+  
+  // Reset checkbox
+  const dontShowCheckbox = document.getElementById("tour-dont-show-checkbox");
+  if (dontShowCheckbox) {
+    dontShowCheckbox.checked = false;
+  }
+  
+  // Open layout modal states
+  document.getElementById("tour-overlay").classList.add("active");
+  document.getElementById("tour-card").classList.add("active");
+  
+  currentTourStep = 0;
+  showTourStep(currentTourStep);
+}
+
+function endTour() {
+  const dontShowCheckbox = document.getElementById("tour-dont-show-checkbox");
+  if (dontShowCheckbox && dontShowCheckbox.checked) {
+    localStorage.setItem("contrimatch_tour_done", "true");
+  }
+  
+  // Close states
+  document.getElementById("tour-overlay").classList.remove("active");
+  document.getElementById("tour-card").classList.remove("active");
+  
+  removeTourHighlights();
+  currentTourStep = -1;
+}
+
+function removeTourHighlights() {
+  document.querySelectorAll(".tour-highlight").forEach(el => {
+    el.classList.remove("tour-highlight");
+  });
+}
+
+function showTourStep(index) {
+  removeTourHighlights();
+  
+  if (index < 0 || index >= tourSteps.length) {
+    endTour();
+    return;
+  }
+  
+  const step = tourSteps[index];
+  const target = document.querySelector(step.selector);
+  
+  if (target) {
+    target.classList.add("tour-highlight");
+    // Scroll element smoothly to center view
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  
+  // Update step elements in card
+  document.getElementById("tour-title").textContent = step.title;
+  document.getElementById("tour-description").innerHTML = step.description;
+  
+  // Update Progress Bar
+  const progressPercent = ((index + 1) / tourSteps.length) * 100;
+  document.getElementById("tour-progress-fill").style.width = `${progressPercent}%`;
+  
+  // Toggle visibility of buttons
+  const prevBtn = document.getElementById("tour-prev-btn");
+  const nextBtn = document.getElementById("tour-next-btn");
+  
+  if (index === 0) {
+    prevBtn.style.display = "none";
+  } else {
+    prevBtn.style.display = "inline-flex";
+  }
+  
+  if (index === tourSteps.length - 1) {
+    nextBtn.textContent = "Finish";
+  } else {
+    nextBtn.textContent = "Next";
+  }
+}
+
+function nextTourStep() {
+  if (currentTourStep === tourSteps.length - 1) {
+    endTour();
+  } else {
+    currentTourStep++;
+    showTourStep(currentTourStep);
+  }
+}
+
+function prevTourStep() {
+  if (currentTourStep > 0) {
+    currentTourStep--;
+    showTourStep(currentTourStep);
+  }
+}
+
+// Bind to window to allow inline onclick handlers
+window.startTour = startTour;
+window.endTour = endTour;
+window.nextTourStep = nextTourStep;
+window.prevTourStep = prevTourStep;
+
 document.addEventListener("DOMContentLoaded", () => {
   // Apply stored theme if present
   const savedTheme = localStorage.getItem("theme");
@@ -1753,5 +1926,11 @@ document.addEventListener("DOMContentLoaded", () => {
   loadMatches();
   loadTrending();
   loadContributions();
+  
+  // Auto-launch tour for first-time visitors (check if done flag is not set)
+  setTimeout(() => {
+    startTour(false);
+  }, 1000);
 });
+
 

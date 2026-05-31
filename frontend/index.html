@@ -65,6 +65,10 @@
         <span class="stat-value">💬</span>
         <span class="stat-label" style="color: var(--accent-light); font-weight: 600;">Help</span>
       </div>
+      <div class="stat-chip" id="tour-chip" onclick="startTour(true)" style="cursor: pointer; border-color: var(--border-accent); background: var(--accent-glow); transition: all 0.2s;">
+        <span class="stat-value">⚡</span>
+        <span class="stat-label" style="color: var(--accent-light); font-weight: 600;">Quick Tour</span>
+      </div>
       <div class="stat-chip" id="telegram-chip" onclick="window.open('https://t.me/coral_telegram_agent_bot', '_blank')" style="cursor: pointer; border-color: rgba(36, 161, 222, 0.4); background: rgba(36, 161, 222, 0.05); transition: all 0.2s;">
         <span class="stat-value">🤖</span>
         <span class="stat-label" style="color: #24A1DE; font-weight: 600;">Telegram Bot</span>
@@ -301,7 +305,7 @@
     </div>
 
     <!-- Dynamic Contributions Section -->
-    <div class="roadmap-section" style="margin-top: 30px; padding: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);">
+    <div class="roadmap-section" id="contributions-card" style="margin-top: 30px; padding: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);">
       <div class="ask-header" style="margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span class="icon" style="font-size: 22px;">🥇</span>
@@ -452,6 +456,35 @@
         <span class="btn-spinner"></span>
         <span class="btn-text">Send</span>
       </button>
+    </div>
+  <!-- ─── Interactive Tour Guide Onboarding ────────────────────────── -->
+  <div class="tour-overlay" id="tour-overlay" onclick="endTour()"></div>
+  
+  <div class="tour-card" id="tour-card">
+    <div class="tour-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <h3 id="tour-title" style="font-size: 13px; font-weight: 700; color: var(--accent-light); margin: 0;">Step Title</h3>
+      <button class="close-btn" onclick="endTour()" style="font-size: 20px; line-height: 1; padding: 0; cursor: pointer; background: transparent; border: none; color: var(--text-secondary);">&times;</button>
+    </div>
+    
+    <div class="tour-progress-bar" style="height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 12px;">
+      <div id="tour-progress-fill" style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--teal)); transition: width 0.3s ease;"></div>
+    </div>
+    
+    <p id="tour-description" style="font-size: 12px; color: var(--text-primary); line-height: 1.5; margin: 0 0 16px 0;">Step Description goes here.</p>
+    
+    <div class="tour-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+      <button class="btn btn-sm" id="tour-skip-btn" onclick="endTour()" style="background: transparent; border: 1px solid var(--border); color: var(--text-secondary); font-weight: 500; font-family: var(--font-sans);">Skip Tour</button>
+      
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); cursor: pointer; user-select: none; font-family: var(--font-sans);">
+          <input type="checkbox" id="tour-dont-show-checkbox" style="accent-color: var(--accent); cursor: pointer; margin: 0;"> Don't show again
+        </label>
+      </div>
+      
+      <div style="display: flex; gap: 6px;">
+        <button class="btn btn-sm" id="tour-prev-btn" onclick="prevTourStep()" style="background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); font-family: var(--font-sans);">Back</button>
+        <button class="btn btn-sm" id="tour-next-btn" onclick="nextTourStep()" style="font-family: var(--font-sans);">Next</button>
+      </div>
     </div>
   </div>
 

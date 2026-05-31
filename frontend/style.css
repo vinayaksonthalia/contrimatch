@@ -1107,5 +1107,125 @@ body.light-theme::before { opacity: 0.5; }
   animation: fadeUp 0.25s ease both;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   Interactive Onboarding Tour Guide Styling
+   ═══════════════════════════════════════════════════════════════════ */
+.tour-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 1005;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.tour-overlay.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.tour-card {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 420px;
+  max-width: 90%;
+  background: rgba(17, 18, 25, 0.85);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 20px var(--accent-glow);
+  padding: 20px;
+  z-index: 1020;
+  display: none;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border-left: 4px solid var(--accent);
+}
+.tour-card.active {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+body.light-theme .tour-card {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--accent-light);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15), 0 0 20px rgba(124, 108, 240, 0.2);
+}
+
+.tour-highlight {
+  position: relative !important;
+  z-index: 1010 !important;
+  outline: none !important;
+  transform: scale(1.015) !important;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  animation: tourPulse 2s infinite ease-in-out !important;
+  background-color: var(--bg-card) !important;
+}
+
+@keyframes tourPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--accent), 0 0 15px var(--accent-glow) !important;
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--accent), 0 0 25px var(--accent) !important;
+  }
+}
+
+body.light-theme .tour-highlight {
+  animation: tourPulseLight 2s infinite ease-in-out !important;
+}
+
+@keyframes tourPulseLight {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--accent-light), 0 0 15px rgba(124, 108, 240, 0.2) !important;
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--accent), 0 0 25px rgba(124, 108, 240, 0.4) !important;
+  }
+}
+
+#tour-skip-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition: all 0.2s;
+}
+#tour-skip-btn:hover {
+  border-color: var(--pink);
+  color: var(--pink);
+  background: rgba(224, 92, 124, 0.05);
+  box-shadow: none;
+}
+
+/* Make sure elements inside tour card wrap nicely on small screens */
+@media (max-width: 480px) {
+  .tour-card {
+    bottom: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    padding: 16px;
+  }
+  .tour-footer {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .tour-footer div {
+    justify-content: space-between;
+  }
+}
+
 
 
