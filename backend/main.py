@@ -760,6 +760,7 @@ async def forgot_password_recovery():
 # ─── NL → SQL Agent ────────────────────────────────────────────────────
 class AskRequest(BaseModel):
     question: str
+    history: list = []
 
 
 @app.post("/api/ask")
@@ -768,8 +769,8 @@ def ask_agent(req: AskRequest):
     if not GEMINI_API_KEY:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set")
 
-    # Step 1: Initial natural language compilation
-    sql = nl_to_sql(req.question, GEMINI_API_KEY)
+    # Step 1: Initial natural language compilation (with context)
+    sql = nl_to_sql(req.question, GEMINI_API_KEY, req.history)
 
     try:
         # Attempt primary execution
@@ -790,7 +791,7 @@ def ask_agent(req: AskRequest):
         Follow all original system guidelines strictly. Return ONLY the raw SQL query string.
         """
         # Re-request corrected syntax using the error feedback loop
-        sql = nl_to_sql(healing_prompt, GEMINI_API_KEY)
+        sql = nl_to_sql(healing_prompt, GEMINI_API_KEY, req.history)
         
         try:
             # Re-attempt execution with healed query
@@ -815,6 +816,8 @@ def ask_agent(req: AskRequest):
 
 
 # ─── Telegram Polling Loop ────────────────────────────────────────────
+TELEGRAM_CHAT_HISTORIES = {}
+
 def start_telegram_polling():
     async def poll_loop():
         # Initialize last_update_id from database to avoid replying to old updates
@@ -851,9 +854,20 @@ def start_telegram_polling():
                                 await client.post(tgt, json={"chat_id": chat_id, "text": "I can only help with OSS contributions, jobs, and tech news."})
                             continue
                             
-                        # Route the plain text question through the autonomous ask core
-                        ai_payload = ask_agent(AskRequest(question=user_prompt))
+                        # Retrieve conversation history context for this Telegram chat
+                        history = TELEGRAM_CHAT_HISTORIES.get(chat_id, [])
+
+                        # Route the plain text question through the autonomous ask core (with history)
+                        ai_payload = ask_agent(AskRequest(question=user_prompt, history=history))
                         
+                        # Store history if SQL was successfully generated
+                        if "sql" in ai_payload and ai_payload["sql"]:
+                            history.append({
+                                "question": user_prompt,
+                                "answer": ai_payload["sql"]
+                            })
+                            TELEGRAM_CHAT_HISTORIES[chat_id] = history[-5:]
+
                         # Format a summary string response
                         reply = f"🤖 <b>ContriMatch Agent Response:</b>\n\n"
                         reply += f"❓ <b>Question:</b> {escape_html(user_prompt)}\n"

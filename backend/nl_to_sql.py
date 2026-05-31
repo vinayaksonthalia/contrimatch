@@ -86,17 +86,29 @@ You can JOIN tables from different sources.
 
 
 
-def nl_to_sql(question: str, api_key: str) -> str:
+def nl_to_sql(question: str, api_key: str, history: list = None) -> str:
     """Convert a natural language question to a Coral SQL query using Gemini."""
     client = genai.Client(api_key=api_key)
+
+    # Format history context if provided
+    history_context = ""
+    if history:
+        history_context = "Here is the recent conversation history to help you resolve pronouns, corrections, or context:\n"
+        for turn in history[-5:]:
+            q = turn.get("question", "") if isinstance(turn, dict) else turn[0]
+            a = turn.get("answer", "") if isinstance(turn, dict) else turn[1]
+            history_context += f"User: {q}\nSQL/Response: {a}\n"
+        history_context += "\nConvert this latest question based on the history above if it is a correction or follow-up:\n"
 
     # Default to gemini-3.5-flash which has active quota and supports thinking
     model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 
+    prompt = f"{history_context}User: {question}"
+
     try:
         response = client.models.generate_content(
             model=model,
-            contents=question,
+            contents=prompt,
             config=genai.types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.1,
@@ -109,7 +121,7 @@ def nl_to_sql(question: str, api_key: str) -> str:
             print(f"Primary model {model} failed with: {e}. Falling back to {fallback_model}...")
             response = client.models.generate_content(
                 model=fallback_model,
-                contents=question,
+                contents=prompt,
                 config=genai.types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
                     temperature=0.1,
