@@ -1110,6 +1110,9 @@ body.light-theme::before { opacity: 0.5; }
 /* ═══════════════════════════════════════════════════════════════════
    Interactive Onboarding Tour Guide Styling
    ═══════════════════════════════════════════════════════════════════ */
+body.tour-active .container {
+  z-index: auto !important;
+}
 .tour-overlay {
   position: fixed;
   top: 0;

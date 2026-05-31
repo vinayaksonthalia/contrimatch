@@ -1813,6 +1813,9 @@ function startTour(isManual = false) {
     dontShowCheckbox.checked = false;
   }
   
+  // Add body active class to adjust container stacking context
+  document.body.classList.add("tour-active");
+  
   // Open layout modal states
   document.getElementById("tour-overlay").classList.add("active");
   document.getElementById("tour-card").classList.add("active");
@@ -1830,6 +1833,9 @@ function endTour() {
   if (dontShowCheckbox && dontShowCheckbox.checked) {
     localStorage.setItem("contrimatch_tour_done", "true");
   }
+  
+  // Remove body active class
+  document.body.classList.remove("tour-active");
   
   // Close states
   document.getElementById("tour-overlay").classList.remove("active");
@@ -1861,24 +1867,14 @@ function updateTourCardPosition() {
   const cardWidth = tourCard.offsetWidth || 420;
   const cardHeight = tourCard.offsetHeight || 180;
 
-  const screenCenterX = window.innerWidth / 2;
-  const targetCenterX = targetRect.left + targetRect.width / 2;
+  // Center horizontally relative to target
+  let left = targetRect.left + (targetRect.width - cardWidth) / 2;
+  
+  // Place card above target (16px gap)
+  let top = targetRect.top - cardHeight - 16;
 
-  const spaceOnRight = window.innerWidth - targetRect.right;
-  const spaceOnLeft = targetRect.left;
-
-  let left = 0;
-  let top = 0;
-
-  // Determine ideal position: Right side, Left side, or Fallback Below
-  if (targetCenterX < screenCenterX && spaceOnRight >= (cardWidth + 32)) {
-    left = targetRect.right + 16;
-    top = targetRect.top + (targetRect.height - cardHeight) / 2;
-  } else if (targetCenterX >= screenCenterX && spaceOnLeft >= (cardWidth + 32)) {
-    left = targetRect.left - cardWidth - 16;
-    top = targetRect.top + (targetRect.height - cardHeight) / 2;
-  } else {
-    left = targetRect.left + (targetRect.width - cardWidth) / 2;
+  // Fallback to below target if card goes off-screen top (top < 16)
+  if (top < 16) {
     top = targetRect.bottom + 16;
   }
 
