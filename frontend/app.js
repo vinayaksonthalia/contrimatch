@@ -1817,6 +1817,10 @@ function startTour(isManual = false) {
   document.getElementById("tour-overlay").classList.add("active");
   document.getElementById("tour-card").classList.add("active");
   
+  // Bind resize and scroll listeners to reposition the tour card dynamically
+  window.addEventListener("scroll", updateTourCardPosition, { passive: true });
+  window.addEventListener("resize", updateTourCardPosition, { passive: true });
+  
   currentTourStep = 0;
   showTourStep(currentTourStep);
 }
@@ -1831,6 +1835,10 @@ function endTour() {
   document.getElementById("tour-overlay").classList.remove("active");
   document.getElementById("tour-card").classList.remove("active");
   
+  // Unbind dynamic scroll positioning listeners
+  window.removeEventListener("scroll", updateTourCardPosition);
+  window.removeEventListener("resize", updateTourCardPosition);
+  
   removeTourHighlights();
   currentTourStep = -1;
 }
@@ -1839,6 +1847,48 @@ function removeTourHighlights() {
   document.querySelectorAll(".tour-highlight").forEach(el => {
     el.classList.remove("tour-highlight");
   });
+}
+
+function updateTourCardPosition() {
+  if (currentTourStep < 0 || currentTourStep >= tourSteps.length) return;
+  
+  const step = tourSteps[currentTourStep];
+  const target = document.querySelector(step.selector);
+  const tourCard = document.getElementById("tour-card");
+  if (!target || !tourCard) return;
+
+  const targetRect = target.getBoundingClientRect();
+  const cardWidth = tourCard.offsetWidth || 420;
+  const cardHeight = tourCard.offsetHeight || 180;
+
+  const screenCenterX = window.innerWidth / 2;
+  const targetCenterX = targetRect.left + targetRect.width / 2;
+
+  const spaceOnRight = window.innerWidth - targetRect.right;
+  const spaceOnLeft = targetRect.left;
+
+  let left = 0;
+  let top = 0;
+
+  // Determine ideal position: Right side, Left side, or Fallback Below
+  if (targetCenterX < screenCenterX && spaceOnRight >= (cardWidth + 32)) {
+    left = targetRect.right + 16;
+    top = targetRect.top + (targetRect.height - cardHeight) / 2;
+  } else if (targetCenterX >= screenCenterX && spaceOnLeft >= (cardWidth + 32)) {
+    left = targetRect.left - cardWidth - 16;
+    top = targetRect.top + (targetRect.height - cardHeight) / 2;
+  } else {
+    left = targetRect.left + (targetRect.width - cardWidth) / 2;
+    top = targetRect.bottom + 16;
+  }
+
+  // Clamp the coordinates inside the screen boundaries with a 16px safety margin
+  const margin = 16;
+  left = Math.max(margin, Math.min(left, window.innerWidth - cardWidth - margin));
+  top = Math.max(margin, Math.min(top, window.innerHeight - cardHeight - margin));
+
+  tourCard.style.left = `${left}px`;
+  tourCard.style.top = `${top}px`;
 }
 
 function showTourStep(index) {
@@ -1881,6 +1931,12 @@ function showTourStep(index) {
   } else {
     nextBtn.textContent = "Next";
   }
+  
+  // Initial reposition, followed by progressive updates during smooth scroll transition
+  updateTourCardPosition();
+  setTimeout(updateTourCardPosition, 100);
+  setTimeout(updateTourCardPosition, 300);
+  setTimeout(updateTourCardPosition, 600);
 }
 
 function nextTourStep() {
@@ -1904,6 +1960,7 @@ window.startTour = startTour;
 window.endTour = endTour;
 window.nextTourStep = nextTourStep;
 window.prevTourStep = prevTourStep;
+window.updateTourCardPosition = updateTourCardPosition;
 
 document.addEventListener("DOMContentLoaded", () => {
   // Apply stored theme if present

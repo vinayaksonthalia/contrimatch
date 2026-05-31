@@ -1131,8 +1131,6 @@ body.light-theme::before { opacity: 0.5; }
 
 .tour-card {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
   width: 420px;
   max-width: 90%;
   background: rgba(17, 18, 25, 0.85);
