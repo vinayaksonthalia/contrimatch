@@ -1113,6 +1113,14 @@ body.light-theme::before { opacity: 0.5; }
 body.tour-active .container {
   z-index: auto !important;
 }
+body.tour-active .header {
+  z-index: auto !important;
+}
+body.tour-active .stats-bar {
+  z-index: auto !important;
+  animation: none !important;
+  transform: none !important;
+}
 .tour-overlay {
   position: fixed;
   top: 0;
