@@ -1760,38 +1760,43 @@ const tourSteps = [
     description: "Click this button to dynamically compile a multi-source digest (GitHub issues, Remotive openings, HackerNews trends, DEV.to guides) and send it directly to your Telegram bot channel."
   },
   {
+    selector: "#settings-btn",
+    title: "Step 6: Secure Settings & API Keys",
+    description: "Securely store your custom GitHub PAT, Gemini API Key, and Telegram Bot credentials. Set a master settings password to encrypt them locally. If you ever forget your password, retrieve a secure temporary password instantly via your Telegram bot."
+  },
+  {
     selector: "#match-card",
-    title: "Step 6: Cross-Source SQL Match",
+    title: "Step 7: Cross-Source SQL Match",
     description: "A live multi-source join! Connect GitHub open issues with Remotive jobs by owner, repository, and tech tag (e.g. <code>react</code>) to automatically match OSS contributions to career opportunities."
   },
   {
     selector: "#news-card",
-    title: "Step 7: Trending Tech News",
+    title: "Step 8: Trending Tech News",
     description: "Monitor developer discussions and announcements. Search HackerNews for specific keywords, sort results locally by points or publication date, and refresh the listing instantly."
   },
   {
     selector: "#articles-card",
-    title: "Step 8: DEV.to Articles Feed",
+    title: "Step 9: DEV.to Articles Feed",
     description: "Browse dev blogs and tutorials from DEV.to. Filter by tag (e.g. <code>opensource</code>), sort them locally by reactions or comments, and learn from other contributors."
   },
   {
     selector: "#adzuna-card",
-    title: "Step 9: Global Adzuna Jobs",
+    title: "Step 10: Global Adzuna Jobs",
     description: "Search millions of global job openings indexed by Adzuna. Filter by custom keyword search queries, location coordinates, or job type to target specific regional markets."
   },
   {
     selector: "#trending-card",
-    title: "Step 10: News × Articles Trend Correlate",
+    title: "Step 11: News × Articles Trend Correlate",
     description: "Another powerful join! Run a SQL correlation between HackerNews stories and DEV.to articles on the same topic (e.g. <code>javascript</code>) to link trending stories to matching tutorials."
   },
   {
     selector: "#ask-section",
-    title: "Step 11: Ask ContriMatch (AI Agent)",
+    title: "Step 12: Ask ContriMatch (AI Agent)",
     description: "Our core AI capability! Type any query in plain English (e.g., 'Find React issues with matching python jobs'). The agent translates it into Coral SQL, queries the database, and displays rich matches."
   },
   {
     selector: "#contributions-card",
-    title: "Step 12: My Core Contributions Tracker",
+    title: "Step 13: My Core Contributions Tracker",
     description: "Track your contributions across organizations. View pull request statuses (Merged, Active, Closed) grouped by repository, filter by name/status, and click reload to see your latest commits."
   }
 ];

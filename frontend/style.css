@@ -1120,6 +1120,16 @@ body.tour-active .header {
 }
 body.tour-active:has(.header .tour-highlight) .header {
   z-index: 999999 !important;
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+}
+body.tour-active:has(.header .tour-highlight) .header .logo,
+body.tour-active:has(.header .tour-highlight) .header .source-badges,
+body.tour-active:has(.header .tour-highlight) .header .theme-toggle:not(.tour-highlight) {
+  opacity: 0.15 !important;
+  pointer-events: none !important;
+  transition: opacity 0.3s ease;
 }
 body.tour-active .stats-bar {
   z-index: auto !important;
@@ -1128,6 +1138,14 @@ body.tour-active .stats-bar {
 }
 body.tour-active:has(.stats-bar .tour-highlight) .stats-bar {
   z-index: 999999 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+body.tour-active:has(.stats-bar .tour-highlight) .stats-bar .stat-chip:not(.tour-highlight) {
+  opacity: 0.15 !important;
+  pointer-events: none !important;
+  transition: opacity 0.3s ease;
 }
 .tour-overlay {
   position: fixed;
