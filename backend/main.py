@@ -28,6 +28,8 @@ app.add_middleware(
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "config.json")
 ENV_FILE = os.path.join(os.path.dirname(__file__), ".env")
 
+IS_PRODUCTION = any(k in os.environ for k in ["RAILWAY_ENVIRONMENT", "RAILWAY_STATIC_URL", "PRODUCTION"])
+
 def load_env_file():
     if os.path.exists(ENV_FILE):
         try:
@@ -601,6 +603,8 @@ class ChangePasswordRequest(BaseModel):
 
 @app.get("/api/settings/status")
 def get_settings_status():
+    if IS_PRODUCTION:
+        return {"setup": True, "disabled": True}
     setup = os.path.exists(CONFIG_FILE)
     if setup:
         try:
@@ -609,10 +613,12 @@ def get_settings_status():
             setup = "password_hash" in config
         except Exception:
             setup = False
-    return {"setup": setup}
+    return {"setup": setup, "disabled": False}
 
 @app.post("/api/settings/setup")
 def setup_password(req: PasswordSetupRequest):
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     if os.path.exists(CONFIG_FILE):
         try:
             with open(CONFIG_FILE, "r") as f:
@@ -630,12 +636,16 @@ def setup_password(req: PasswordSetupRequest):
 
 @app.post("/api/settings/verify")
 def verify_password(req: PasswordVerifyRequest):
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     if not verify_password_hash(req.password):
         raise HTTPException(status_code=401, detail="Wrong password")
     return {"ok": True}
 
 @app.post("/api/settings/keys/get")
 def get_keys(req: PasswordVerifyRequest):
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     if not verify_password_hash(req.password):
         raise HTTPException(status_code=401, detail="Wrong password")
     load_env_file()
@@ -650,6 +660,8 @@ def get_keys(req: PasswordVerifyRequest):
 
 @app.post("/api/settings/keys/update")
 async def update_keys(req: KeysUpdateRequest):
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     if not verify_password_hash(req.password):
         raise HTTPException(status_code=401, detail="Wrong password")
         
@@ -699,6 +711,8 @@ async def update_keys(req: KeysUpdateRequest):
 
 @app.post("/api/settings/change_password")
 def change_password(req: ChangePasswordRequest):
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     if not verify_password_hash(req.current_password):
         raise HTTPException(status_code=401, detail="Wrong current password")
         
@@ -710,6 +724,8 @@ def change_password(req: ChangePasswordRequest):
 
 @app.post("/api/settings/forgot_password")
 async def forgot_password_recovery():
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=403, detail="Settings are disabled in production.")
     chat_id = get_latest_chat_id()
     if not chat_id:
         raise HTTPException(

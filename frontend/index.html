@@ -333,6 +333,19 @@
         <button class="close-btn" onclick="closeSettings()">×</button>
       </div>
       <div class="modal-body">
+        <!-- Disabled step for production -->
+        <div id="settings-disabled-step" style="display: none;">
+          <p class="modal-desc" style="color: var(--accent-light); margin-bottom: 15px; font-weight: 700;">
+            ⚠️ Settings Management is Locked in Production
+          </p>
+          <p class="modal-desc" style="line-height: 1.6; margin-bottom: 12px;">
+            To ensure your private credentials remain secure, viewing or modifying API keys via the web interface is disabled when running in a live production environment.
+          </p>
+          <p class="modal-desc" style="line-height: 1.6; margin-bottom: 5px;">
+            Please manage your API keys and configuration values directly and securely from your <strong>Railway Dashboard</strong> (under the service's <em>Variables</em> tab).
+          </p>
+        </div>
+
         <!-- Step 1: Set password (if setup is false) -->
         <div id="settings-setup-step" style="display: none;">
           <p class="modal-desc">Set a master settings password to secure your API tokens locally. If forgotten, you can recover it via your Telegram bot.</p>

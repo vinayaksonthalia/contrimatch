@@ -1102,7 +1102,18 @@ async function openSettings() {
     document.getElementById("settings-unlock-step").style.display = "none";
     document.getElementById("settings-manage-step").style.display = "none";
     
-    if (json.setup) {
+    const disabledStep = document.getElementById("settings-disabled-step");
+    if (disabledStep) {
+      disabledStep.style.display = "none";
+    }
+    
+    if (json.disabled) {
+      if (disabledStep) {
+        disabledStep.style.display = "block";
+      } else {
+        alert("Settings management is disabled in production. Please use the Railway Dashboard to manage environment variables.");
+      }
+    } else if (json.setup) {
       if (settingsPassword) {
         // Already unlocked in session
         loadManageKeysStep();
