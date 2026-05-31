@@ -896,19 +896,18 @@ def auto_register_coral_sources():
     """Auto-register required Coral sources on container startup."""
     sources = [
         "github",
-        ("remotive", "withcoral/coral/sources/community/remotive"),
-        ("hn", "withcoral/coral/sources/community/hn"),
-        ("devto", "withcoral/coral/sources/community/devto"),
-        ("telegram", "withcoral/coral/sources/community/telegram"),
-        ("adzuna", "withcoral/coral/sources/community/adzuna"),
+        "remotive",
+        "hn",
+        "devto",
+        "telegram",
+        "adzuna",
     ]
-    for source in sources:
-        if isinstance(source, tuple):
-            name, path = source
-            cmd = ["coral", "source", "add", path]
+    for name in sources:
+        if name == "github":
+            cmd = ["coral", "source", "add", "github"]
         else:
-            name = source
-            cmd = ["coral", "source", "add", source]
+            manifest_path = os.path.join(os.path.dirname(__file__), "sources", name, "manifest.yaml")
+            cmd = ["coral", "source", "add", "--file", manifest_path]
         try:
             result = subprocess.run(
                 cmd,
