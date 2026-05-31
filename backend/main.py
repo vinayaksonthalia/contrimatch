@@ -130,10 +130,14 @@ def escape_html(text: str) -> str:
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+SANITIZATION_RE = re.compile(r"[^a-zA-Z0-9\s\-_.,/+#]")
+
 def sanitize_input(val: str) -> str:
     if not val:
         return ""
-    return re.sub(r"[^a-zA-Z0-9\s\-_.,/+#]", "", val)
+    # Safe string coercion and 100-character ceiling limit to prevent long payload overhead
+    val_str = str(val)[:100]
+    return SANITIZATION_RE.sub("", val_str)
 
 
 
@@ -519,25 +523,41 @@ def get_adzuna(what: str = "developer"):
 
 # ─── Tech News (HackerNews) ────────────────────────────────────────────
 @app.get("/api/news")
-def get_news(topic: str = "open source contributing"):
+def get_news(topic: str = "open source contributing", sort: str = "points"):
     topic = sanitize_input(topic)
+    if sort not in ["points", "date"]:
+        sort = "points"
+    
+    order_clause = "ORDER BY points DESC, created_at DESC"
+    if sort == "date":
+        order_clause = "ORDER BY created_at DESC, points DESC"
+
     sql = (
         f"SELECT title, url, points, num_comments, author, created_at "
         f"FROM hn.search "
-        f"WHERE query = '{topic}' LIMIT 10"
+        f"WHERE query = '{topic}' "
+        f"{order_clause} LIMIT 10"
     )
     return {"source": "hackernews", "query": sql, "data": run_coral(sql)}
 
 
 # ─── Dev Articles (DEV.to) ─────────────────────────────────────────────
 @app.get("/api/articles")
-def get_articles(tag: str = "opensource"):
+def get_articles(tag: str = "opensource", sort: str = "reactions"):
     tag = sanitize_input(tag)
+    if sort not in ["reactions", "comments"]:
+        sort = "reactions"
+
+    order_clause = "ORDER BY positive_reactions_count DESC"
+    if sort == "comments":
+        order_clause = "ORDER BY comments_count DESC"
+
     sql = (
         f"SELECT title, url, positive_reactions_count, comments_count, "
         f"author_username, reading_time_minutes, description "
         f"FROM devto.articles "
-        f"WHERE tag = '{tag}' LIMIT 10"
+        f"WHERE tag = '{tag}' "
+        f"{order_clause} LIMIT 10"
     )
     return {"source": "devto", "query": sql, "data": run_coral(sql)}
 
@@ -1099,13 +1119,20 @@ def start_telegram_polling():
 
         print(f"Telegram polling loop active. Initial offset: {last_update_id}")
 
+        current_sleep = 6
+        min_sleep = 6
+        max_sleep = 60
+        step_sleep = 6
+
         while True:
+            had_activity = False
             try:
                 # Query native telegram.updates source for unhandled user messages
                 sql = f"SELECT update_id, chat_id, text FROM telegram.updates WHERE offset = {last_update_id + 1} LIMIT 1"
                 rows = run_coral(sql)
                 
                 if rows and isinstance(rows, list) and len(rows) > 0:
+                    had_activity = True
                     for row in rows:
                         last_update_id = row["update_id"]
                         chat_id = row["chat_id"]
@@ -1185,8 +1212,13 @@ def start_telegram_polling():
                             await client.post(tgt, json={"chat_id": chat_id, "text": reply, "parse_mode": "HTML"})
             except Exception as loop_err:
                 print(f"Telegram polling loop exception: {loop_err}")
+
+            if had_activity:
+                current_sleep = min_sleep
+            else:
+                current_sleep = min(current_sleep + step_sleep, max_sleep)
             
-            await asyncio.sleep(12) # Safe un-metered polling index
+            await asyncio.sleep(current_sleep)
 
     def run_in_thread():
         loop = asyncio.new_event_loop()

@@ -192,7 +192,7 @@
         </div>
         <div class="card-body-filters" style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-elevated); align-items: center;">
           <input type="text" id="news-topic-input" value="open source contributing" class="header-input" style="flex: 1; min-width: 0;" placeholder="Topic (optional)" onkeydown="if(event.key==='Enter') reloadHN()">
-          <select id="news-sort-input" class="header-input" style="width: 120px; padding: 2px 6px; height: 22px;" onchange="renderNewsList()">
+          <select id="news-sort-input" class="header-input" style="width: 120px; padding: 2px 6px; height: 22px;" onchange="loadNews()">
             <option value="points">Top Points</option>
             <option value="date">Most Recent</option>
           </select>
@@ -214,7 +214,7 @@
         </div>
         <div class="card-body-filters" style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-elevated); align-items: center;">
           <input type="text" id="articles-tag-input" value="opensource" class="header-input" style="flex: 1; min-width: 0;" placeholder="Tag (optional)" onkeydown="if(event.key==='Enter') reloadDevTo()">
-          <select id="articles-sort-input" class="header-input" style="width: 120px; padding: 2px 6px; height: 22px;" onchange="renderArticlesList()">
+          <select id="articles-sort-input" class="header-input" style="width: 120px; padding: 2px 6px; height: 22px;" onchange="loadArticles()">
             <option value="reactions">Most Reactions</option>
             <option value="comments">Most Comments</option>
           </select>

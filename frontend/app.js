@@ -706,6 +706,7 @@ async function reloadJobs() {
 async function loadNews() {
   const el = document.getElementById("news-body");
   const topic = document.getElementById("news-topic-input").value.trim() || "open source contributing";
+  const sort = document.getElementById("news-sort-input")?.value || "points";
 
   startPanelTimeline("news-body", [
     "📰 Accessing Algolia HackerNews indexes...",
@@ -714,7 +715,7 @@ async function loadNews() {
   ]);
 
   try {
-    const res = await fetch(`${API}/news?topic=${encodeURIComponent(topic)}`);
+    const res = await fetch(`${API}/news?topic=${encodeURIComponent(topic)}&sort=${encodeURIComponent(sort)}`);
     const json = await res.json();
     loadedNews = json.data || [];
 
@@ -770,6 +771,7 @@ async function reloadHN() {
 async function loadArticles() {
   const el = document.getElementById("articles-body");
   const tag = document.getElementById("articles-tag-input").value.trim() || "opensource";
+  const sort = document.getElementById("articles-sort-input")?.value || "reactions";
 
   startPanelTimeline("articles-body", [
     "📝 Connecting to DEV.to content network...",
@@ -778,7 +780,7 @@ async function loadArticles() {
   ]);
 
   try {
-    const res = await fetch(`${API}/articles?tag=${encodeURIComponent(tag)}`);
+    const res = await fetch(`${API}/articles?tag=${encodeURIComponent(tag)}&sort=${encodeURIComponent(sort)}`);
     const json = await res.json();
     loadedArticles = json.data || [];
 
