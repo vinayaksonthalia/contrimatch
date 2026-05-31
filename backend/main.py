@@ -216,10 +216,10 @@ def get_issues(owner: str = "withcoral", repo: str = "coral"):
     )
     data = run_coral(sql)
     
-    # PR Collision Filter: Retrieve open pulls and filter out issues that are referenced
+    # PR Collision Filter: Retrieve all pulls and filter out issues that are referenced
     import re
     try:
-        pulls_sql = f"SELECT title, body FROM github.pulls WHERE owner = '{owner}' AND repo = '{repo}' AND state = 'open' LIMIT 100"
+        pulls_sql = f"SELECT title, body FROM github.pulls WHERE owner = '{owner}' AND repo = '{repo}' AND state = 'all' LIMIT 150"
         pulls = run_coral(pulls_sql)
         pull_texts = []
         for p in pulls:
