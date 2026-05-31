@@ -253,6 +253,12 @@ body.light-theme::before { opacity: 0.5; }
   box-shadow: var(--shadow);
 }
 
+#telegram-chip:hover {
+  border-color: #24A1DE !important;
+  background: rgba(36, 161, 222, 0.15) !important;
+  box-shadow: 0 0 10px rgba(36, 161, 222, 0.2) !important;
+}
+
 .stat-chip .stat-value {
   font-weight: 700;
   color: var(--accent);
